@@ -3,825 +3,338 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BaseNote | 台日職棒現場觀賽紀錄簿</title>
-    <!-- Tailwind CSS -->
+    <title>BaseNote 觀賽紀錄簿</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter & Noto Sans TC -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght=300;400;500;600;700;800;900&family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
-    <!-- FontAwesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        emerald: {
-                            950: '#020a06',
-                            900: '#05190f',
-                            850: '#082516',
-                            800: '#0b311d',
-                            700: '#114a2c',
-                            600: '#17653c',
-                        },
-                        gold: {
-                            400: '#fbbf24',
-                            500: '#f59e0b',
-                            600: '#d97706',
-                        }
-                    },
-                    fontFamily: {
-                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
-        body {
-            font-family: 'Inter', 'Noto Sans TC', sans-serif;
-            background-color: #010402;
-            color: #f3f4f6;
+        body { font-family: 'Inter', 'Noto Sans TC', sans-serif; background-color: #0f172a; color: #f8fafc; }
+        .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+        
+        /* 卷軸美化 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+
+        /* 隱藏原生數字輸入框的上下箭頭 */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        
+        /* 票券卡片樣式 */
+        .ticket-card {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-radius: 16px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.1);
         }
-        ::-webkit-scrollbar {
-            width: 5px;
-            height: 5px;
+        .ticket-card::before, .ticket-card::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 30px;
+            height: 30px;
+            background-color: rgba(0,0,0,0.8);
+            border-radius: 50%;
+            transform: translateY(-50%);
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
         }
-        ::-webkit-scrollbar-track {
-            background: #020a06;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #10b981;
-            border-radius: 999px;
-        }
+        .ticket-card::before { left: -15px; }
+        .ticket-card::after { right: -15px; }
+        .ticket-divider { border-bottom: 2px dashed rgba(255,255,255,0.2); margin: 15px 0; position: relative; }
     </style>
 </head>
-<body class="min-h-screen flex flex-col overflow-x-hidden pb-12 select-none md:select-text">
-
-    <header class="border-b border-emerald-800/80 bg-emerald-950/90 backdrop-blur-md sticky top-0 z-40 transition-all">
-        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg border-2 border-emerald-500 overflow-hidden transform hover:rotate-12 transition-transform duration-300">
-                    <i class="fa-solid fa-baseball text-emerald-800 text-2xl"></i>
-                </div>
-                <div>
-                    <h1 class="text-2xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-200 to-gold-400">
-                        BaseNote
-                    </h1>
-                    <p class="text-[10px] text-emerald-400/80 tracking-widest font-bold">台日職棒現場觀賽紀錄簿</p>
-                </div>
-            </div>
+<body class="h-screen flex flex-col md:flex-row overflow-hidden selection:bg-emerald-500/30">
+    
+    <!-- 左側邊欄：搜尋與列表 -->
+    <aside class="w-full md:w-[350px] lg:w-[400px] flex flex-col glass-panel border-r border-slate-700/50 h-[40vh] md:h-screen flex-shrink-0 relative z-20">
+        <!-- 頂部標題與控制列 -->
+        <div class="p-5 border-b border-slate-700/50 bg-slate-900/50">
+            <h1 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400 mb-4 flex items-center gap-2">
+                <i class="fa-solid fa-baseball text-emerald-400"></i> BaseNote
+            </h1>
             
-            <div class="flex items-center gap-2">
-                <button id="btn-export" class="px-3 py-1.5 text-xs font-semibold bg-emerald-900/40 hover:bg-emerald-850 text-emerald-300 rounded-lg border border-emerald-800/80 transition-all flex items-center gap-1.5 hover:shadow-md hover:shadow-emerald-950/50">
-                    <i class="fa-solid fa-file-export"></i> 備份導出
+            <!-- 搜尋區塊 (一鍵開啟官網賽程) -->
+            <div class="space-y-3">
+                <div class="flex gap-2">
+                    <input type="date" id="search-date" class="flex-1 bg-slate-800 border border-slate-600 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                </div>
+                
+                <div class="flex bg-slate-800 p-1 rounded-lg">
+                    <label class="flex-1 text-center cursor-pointer">
+                        <input type="radio" name="search-league" id="search-league-cpbl" value="CPBL" checked class="peer sr-only">
+                        <div class="py-1.5 text-xs font-bold rounded-md text-slate-400 peer-checked:bg-emerald-500 peer-checked:text-white transition-all">CPBL 中職</div>
+                    </label>
+                    <label class="flex-1 text-center cursor-pointer">
+                        <input type="radio" name="search-league" id="search-league-npb" value="NPB" class="peer sr-only">
+                        <div class="py-1.5 text-xs font-bold rounded-md text-slate-400 peer-checked:bg-blue-500 peer-checked:text-white transition-all">NPB 日職</div>
+                    </label>
+                </div>
+
+                <!-- 動態搜尋卡片 -->
+                <button id="btn-search-action" class="w-full text-left group">
+                    <div id="search-action-card" class="bg-rose-950/40 border border-rose-900/50 p-3 rounded-lg flex items-center justify-between transition-colors group-hover:bg-rose-900/60">
+                        <div>
+                            <div id="search-action-btn-text" class="text-sm font-bold text-white mb-0.5"><i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> 開啟官方賽程表</div>
+                            <div id="search-action-desc" class="text-[10px] text-slate-300">帶入日期並開啟網頁對照</div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-slate-400 group-hover:text-white transition-colors"></i>
+                    </div>
                 </button>
-                <button id="btn-import-trigger" class="px-3 py-1.5 text-xs font-semibold bg-emerald-900/40 hover:bg-emerald-850 text-emerald-300 rounded-lg border border-emerald-800/80 transition-all flex items-center gap-1.5 hover:shadow-md hover:shadow-emerald-950/50">
-                    <i class="fa-solid fa-file-import"></i> 匯入還原
-                </button>
-                <input type="file" id="btn-import" class="hidden" accept=".json">
             </div>
         </div>
-    </header>
 
-    <main class="flex-grow max-w-7xl mx-auto px-4 py-6 w-full grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        <!-- Left Sidebar (Stadium Tracker & Dynamic Search Helper) -->
-        <section class="lg:col-span-5 flex flex-col gap-6">
-            
-            <!-- Quick Date Alignment & Official Sites -->
-            <div class="bg-emerald-950/20 border border-emerald-800/50 rounded-xl p-4.5 shadow-lg">
-                <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-widest mb-3 flex items-center justify-between">
-                    <span class="flex items-center gap-2"><i class="fa-solid fa-compass"></i> 1. 快速選擇日期與官網對齊</span>
-                </h3>
+        <!-- 歷史紀錄列表 -->
+        <div class="flex-1 overflow-y-auto p-3 space-y-2" id="log-list">
+            <!-- JS 動態生成歷史紀錄卡片 -->
+        </div>
 
-                <!-- League Selector -->
-                <div class="flex gap-1.5 mb-3 bg-emerald-950/80 p-1 rounded-lg border border-emerald-900/80">
-                    <button type="button" id="search-league-cpbl" class="flex-1 py-1.5 text-center text-xs font-bold rounded transition-all bg-emerald-800 text-white shadow">
-                        CPBL 中華職棒
-                    </button>
-                    <button type="button" id="search-league-npb" class="flex-1 py-1.5 text-center text-xs font-bold rounded transition-all text-gray-400 hover:text-white">
-                        NPB 日本職棒
-                    </button>
+        <!-- 底部備份工具 -->
+        <div class="p-3 border-t border-slate-700/50 bg-slate-900/80 flex gap-2 justify-center">
+            <button id="export-btn" class="flex-1 py-2 text-xs bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors"><i class="fa-solid fa-download mr-1"></i>備份導出</button>
+            <label class="flex-1 py-2 text-xs bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors text-center cursor-pointer">
+                <i class="fa-solid fa-upload mr-1"></i>匯入還原
+                <input type="file" id="import-file" accept=".json" class="hidden">
+            </label>
+        </div>
+    </aside>
+
+    <main class="flex-1 overflow-y-auto relative h-[60vh] md:h-screen bg-slate-900">
+        <div class="max-w-3xl mx-auto p-4 md:p-8">
+            <div class="glass-panel p-5 md:p-8 rounded-2xl">
+                <div class="flex justify-between items-end mb-6 border-b border-slate-700/50 pb-4">
+                    <h2 class="text-xl font-bold text-white"><i class="fa-solid fa-pen-to-square mr-2 text-emerald-400"></i>記錄進場回憶</h2>
+                    <select id="form-league" class="bg-slate-800 border border-slate-600 rounded-lg p-1.5 text-sm font-bold focus:ring-1 focus:ring-emerald-500 outline-none">
+                        <option value="CPBL">CPBL 中華職棒</option>
+                        <option value="NPB">NPB 日本職棒</option>
+                    </select>
                 </div>
 
-                <div class="flex gap-2 items-stretch mb-3">
-                    <div class="relative flex-grow">
-                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-emerald-400 text-xs pointer-events-none">
-                            <i class="fa-regular fa-calendar-days"></i>
-                        </span>
-                        <input type="date" id="search-date" class="w-full bg-emerald-950 border border-emerald-800/80 hover:border-emerald-700 text-white rounded-lg py-2 pl-9 pr-3 outline-none focus:ring-1 focus:ring-emerald-500 font-semibold text-xs cursor-pointer transition-all">
-                    </div>
-                    <button id="btn-sync-date" class="px-4 py-2 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-650 text-white text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 shadow-md">
-                        <i class="fa-solid fa-magnifying-glass text-[10px]"></i> 搜尋賽程
-                    </button>
-                </div>
-
-                <!-- Official Website Direct Link -->
-                <div id="official-redirect-card" class="p-3.5 bg-rose-950/20 border border-rose-900/30 rounded-lg flex flex-col gap-2 transition-all">
-                    <!-- Dynamic Content populated by updateSearchCard() -->
-                </div>
-            </div>
-
-            <!-- Stadium Sacred Tracker -->
-            <div class="bg-emerald-950/20 border border-emerald-800/50 rounded-xl p-4.5 shadow-lg">
-                <div class="flex items-center justify-between mb-3.5">
-                    <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-widest flex items-center gap-2">
-                        <i class="fa-solid fa-table-list"></i> 2. 球場朝聖統計
-                    </h3>
-                    <div class="flex gap-1 text-[10px] bg-emerald-950 p-0.5 rounded border border-emerald-900/80">
-                        <button type="button" id="tab-stadium-cpbl" class="px-2.5 py-1 rounded font-bold transition-all bg-emerald-800 text-white">CPBL</button>
-                        <button type="button" id="tab-stadium-npb" class="px-2.5 py-1 rounded font-bold transition-all text-gray-400">NPB</button>
-                    </div>
-                </div>
-
-                <div class="overflow-hidden rounded-lg border border-emerald-900 bg-emerald-950/10">
-                    <table class="w-full text-left border-collapse text-xs">
-                        <thead>
-                            <tr class="bg-emerald-950/60 text-emerald-400 border-b border-emerald-900">
-                                <th class="p-2.5 font-bold">球場名稱</th>
-                                <th class="p-2.5 text-center font-bold">朝聖次數</th>
-                                <th class="p-2.5 text-center font-bold">解鎖狀態</th>
-                            </tr>
-                        </thead>
-                        <tbody id="stadium-table-body" class="divide-y divide-emerald-950/40">
-                            <!-- Dynamically injected stadium stats -->
-                        </tbody>
-                    </table>
-                </div>
-                <p class="text-[10px] text-gray-500 mt-2.5 italic text-right">* 點擊表格球場，可直接篩選下方歷史觀賽卡片。</p>
-            </div>
-        </section>
-
-        <!-- Right Form (Log Your Memories) -->
-        <section class="lg:col-span-7 flex flex-col gap-6">
-            <div class="bg-gradient-to-b from-emerald-950/40 to-emerald-900/5 border border-emerald-800/50 rounded-xl p-5 shadow-lg">
-                <div class="flex items-center justify-between mb-4 border-b border-emerald-900/60 pb-2.5">
-                    <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-widest flex items-center gap-2">
-                        <i class="fa-solid fa-pen-to-square"></i> 3. 記錄我的現場觀賽回憶
-                    </h3>
-                    <div class="flex items-center gap-1.5 bg-emerald-950 px-2.5 py-1 rounded-lg border border-emerald-900">
-                        <span class="text-[10px] text-gray-400">觀賽聯盟：</span>
-                        <select id="form-league" class="bg-transparent text-xs font-black text-gold-400 outline-none cursor-pointer font-sans border-none p-0 focus:ring-0">
-                            <option value="CPBL" class="bg-emerald-950 text-white">CPBL 中華職棒</option>
-                            <option value="NPB" class="bg-emerald-950 text-white">NPB 日本職棒</option>
-                        </select>
-                    </div>
-                </div>
-
-                <form id="form-log" class="space-y-4" autocomplete="off">
-                    <!-- Date, Game No, and Duration -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label class="block text-[11px] font-bold text-gray-400 mb-1">比賽日期*</label>
-                            <input type="date" id="date-final" required class="w-full bg-emerald-950 border border-emerald-800/80 rounded-lg p-2 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none transition-all">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-gray-400 mb-1">場次 (Game No.)*</label>
-                            <input type="text" id="game-number" placeholder="例: 例行賽第 150 場" required class="w-full bg-emerald-950 border border-emerald-800/80 rounded-lg p-2 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none transition-all">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-gray-400 mb-1">比賽時長 (Duration)</label>
-                            <input type="text" id="match-duration" placeholder="例: 3小時15分" class="w-full bg-emerald-950 border border-emerald-800/80 rounded-lg p-2 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none transition-all">
-                        </div>
-                    </div>
-
-                    <!-- Match Score Section -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div class="bg-emerald-950/20 p-2.5 rounded-lg border border-emerald-900/60">
-                            <label class="block text-[11px] font-bold text-emerald-400 mb-1.5">客隊 (Away Team)*</label>
-                            <div class="grid grid-cols-3 gap-2">
-                                <input type="text" id="away-team" placeholder="客隊名" required class="col-span-2 bg-emerald-950 border border-emerald-800/80 rounded-md p-1.5 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none">
-                                <input type="number" id="away-score" placeholder="得分" required min="0" class="col-span-1 bg-emerald-950 border border-emerald-800/80 rounded-md p-1.5 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none">
-                            </div>
-                        </div>
-                        <div class="bg-emerald-950/20 p-2.5 rounded-lg border border-emerald-900/60">
-                            <label class="block text-[11px] font-bold text-gold-400 mb-1.5">主隊 (Home Team)*</label>
-                            <div class="grid grid-cols-3 gap-2">
-                                <input type="text" id="home-team" placeholder="主隊名" required class="col-span-2 bg-emerald-950 border border-emerald-800/80 rounded-md p-1.5 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none">
-                                <input type="number" id="home-score" placeholder="得分" required min="0" class="col-span-1 bg-emerald-950 border border-emerald-800/80 rounded-md p-1.5 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Stadium Venue Selection -->
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-400 mb-1">比賽場地 (Venue)*</label>
-                        <select id="venue" required class="w-full bg-emerald-950 border border-emerald-800/80 rounded-lg p-2 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none cursor-pointer font-sans transition-all">
-                            <!-- Populated dynamically -->
-                        </select>
-                    </div>
-
-                    <!-- Pitchers stats and MVP grid -->
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-emerald-950/10 p-3 rounded-lg border border-emerald-900/60">
-                        <div>
-                            <label class="block text-[11px] font-bold text-gray-400 mb-1">勝投 (WP)</label>
-                            <input type="text" id="wp" placeholder="勝投投手" class="w-full bg-emerald-950 border border-emerald-800/80 rounded-lg p-2 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-gray-400 mb-1">敗投 (LP)</label>
-                            <input type="text" id="lp" placeholder="敗投投手" class="w-full bg-emerald-950 border border-emerald-800/80 rounded-lg p-2 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-gray-400 mb-1">救援成功 (SV)</label>
-                            <input type="text" id="sv" placeholder="救援投手" class="w-full bg-emerald-950 border border-emerald-800/80 rounded-lg p-2 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-gray-400 mb-1">單場 MVP / Hero</label>
-                            <input type="text" id="mvp" placeholder="最有價值球員" class="w-full bg-emerald-950 border border-emerald-800/80 rounded-lg p-2 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none">
-                        </div>
-                    </div>
-
-                    <!-- Personal Seat & Feelings section -->
-                    <div class="border-t border-emerald-900/40 my-3 pt-3">
-                        <p class="text-[10px] font-bold text-emerald-400 mb-2 uppercase tracking-wider"><i class="fa-solid fa-star"></i> 我的個人專屬紀錄與回憶</p>
-                        
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div>
-                                <label class="block text-[11px] font-bold text-gray-400 mb-1">座位位置 (例: 內野102區 15排)</label>
-                                <input type="text" id="seat-info" placeholder="例: 右外野12排" class="w-full bg-emerald-950 border border-emerald-800/80 rounded-lg p-2 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-gray-400 mb-1">今日支持誰？</label>
-                                <select id="cheer-for" class="w-full bg-emerald-950 border border-emerald-800/80 rounded-lg p-2 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none cursor-pointer font-sans">
-                                    <option value="中立" class="bg-emerald-950">中立欣賞</option>
-                                    <option value="客隊" class="bg-emerald-950">客隊</option>
-                                    <option value="主隊" class="bg-emerald-950">主隊</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-[11px] font-bold text-gray-400 mb-1">精彩度評分</label>
-                                <div class="flex items-center gap-1 h-[34px]" id="rating-stars">
-                                    <button type="button" data-val="1" class="text-gray-600 hover:text-gold-400 text-lg transition-colors"><i class="fa-solid fa-star"></i></button>
-                                    <button type="button" data-val="2" class="text-gray-600 hover:text-gold-400 text-lg transition-colors"><i class="fa-solid fa-star"></i></button>
-                                    <button type="button" data-val="3" class="text-gray-600 hover:text-gold-400 text-lg transition-colors"><i class="fa-solid fa-star"></i></button>
-                                    <button type="button" data-val="4" class="text-gray-600 hover:text-gold-400 text-lg transition-colors"><i class="fa-solid fa-star"></i></button>
-                                    <button type="button" data-val="5" class="text-gray-600 hover:text-gold-400 text-lg transition-colors"><i class="fa-solid fa-star"></i></button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Diary Note & Commemoration Photo -->
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                        <div class="sm:col-span-8">
-                            <label class="block text-[11px] font-bold text-gray-400 mb-1">觀賽體驗筆記 (現場記錄、美食、應援點滴)</label>
-                            <textarea id="notes" rows="3" placeholder="現場應援曲超級震撼，美食也超讚..." class="w-full bg-emerald-950 border border-emerald-800/80 rounded-lg p-2 text-xs text-white focus:ring-1 focus:ring-emerald-500 outline-none resize-none transition-all"></textarea>
-                        </div>
-                        <div class="sm:col-span-4 flex flex-col justify-between">
-                            <div>
-                                <label class="block text-[11px] font-bold text-gray-400 mb-1">現場照片</label>
-                                <div class="relative border-2 border-dashed border-emerald-800/80 hover:border-emerald-600 rounded-lg p-2 text-center cursor-pointer bg-emerald-950/10 transition-all flex flex-col items-center justify-center h-[65px]" id="upload-box">
-                                    <i class="fa-solid fa-image text-emerald-600 text-base mb-0.5"></i>
-                                    <span class="text-[9px] text-gray-400 block" id="upload-text">上傳現場紀念照</span>
-                                    <input type="file" id="photo-file" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer">
-                                </div>
-                            </div>
-                            <div id="preview-container" class="hidden flex items-center justify-between bg-emerald-950 border border-emerald-900 p-1.5 rounded-lg text-[10px] mt-1">
-                                <span class="truncate text-gray-400 flex items-center gap-1"><i class="fa-solid fa-check text-green-400"></i> 照片就緒 (已智慧壓縮)</span>
-                                <button type="button" id="btn-remove-photo" class="text-red-400 hover:text-red-350 px-1"><i class="fa-regular fa-trash-can"></i></button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Hidden Fields for Database Indexing -->
-                    <input type="hidden" id="current-log-id" value="">
+                <form id="form-log" class="space-y-5" autocomplete="off">
+                    <input type="hidden" id="current-log-id">
                     
-                    <div class="flex gap-2 justify-end pt-1">
-                        <button type="button" id="btn-cancel" class="px-4 py-2 text-xs font-bold bg-emerald-950 hover:bg-emerald-900 border border-emerald-800/80 text-emerald-400 rounded-lg transition-all">
-                            取消重設
-                        </button>
-                        <button type="submit" class="px-5 py-2 text-xs font-bold bg-gradient-to-r from-gold-500 to-amber-600 hover:from-gold-400 hover:to-amber-500 text-emerald-950 rounded-lg shadow-md transition-all">
-                            <i class="fa-solid fa-floppy-disk"></i> 儲存觀賽回憶
-                        </button>
+                    <!-- 日期、場次、時長 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-1">比賽日期*</label>
+                            <input type="date" id="date-final" required class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-1">場次 (選填)</label>
+                            <input type="text" id="game-number" placeholder="例: 第 150 場" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none transition-all">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-1">比賽時長</label>
+                            <input type="text" id="match-duration" placeholder="例: 3小時15分" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none transition-all">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- 客隊 -->
+                        <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700/50">
+                            <label class="block text-xs font-bold text-slate-300 mb-2">客隊 (Away)*</label>
+                            <div class="flex gap-2 items-start">
+                                <div class="flex-1 flex flex-col gap-2">
+                                    <select id="away-team" required class="w-full bg-slate-950 border border-slate-700 rounded-md p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none">
+                                        <!-- JS Populate -->
+                                    </select>
+                                    <input type="text" id="away-team-custom" placeholder="輸入客隊名" class="hidden w-full bg-slate-950 border border-slate-700 rounded-md p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none">
+                                </div>
+                                <input type="number" id="away-score" placeholder="得分" required min="0" class="w-16 h-[38px] bg-slate-950 border border-slate-700 rounded-md p-2 text-center text-lg font-bold focus:ring-1 focus:ring-emerald-500 outline-none">
+                            </div>
+                        </div>
+                        <!-- 主隊 -->
+                        <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700/50">
+                            <label class="block text-xs font-bold text-slate-300 mb-2">主隊 (Home)*</label>
+                            <div class="flex gap-2 items-start">
+                                <div class="flex-1 flex flex-col gap-2">
+                                    <select id="home-team" required class="w-full bg-slate-950 border border-slate-700 rounded-md p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none">
+                                        <!-- JS Populate -->
+                                    </select>
+                                    <input type="text" id="home-team-custom" placeholder="輸入主隊名" class="hidden w-full bg-slate-950 border border-slate-700 rounded-md p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none">
+                                </div>
+                                <input type="number" id="home-score" placeholder="得分" required min="0" class="w-16 h-[38px] bg-slate-950 border border-slate-700 rounded-md p-2 text-center text-lg font-bold focus:ring-1 focus:ring-emerald-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-xs font-bold text-slate-400 mb-1">球場*</label>
+                            <select id="venue" required class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-1 text-red-400">勝投 (WP)</label>
+                            <input type="text" id="wp" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-red-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-1 text-blue-400">敗投 (LP)</label>
+                            <input type="text" id="lp" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-1 text-purple-400">救援 (SV)</label>
+                            <input type="text" id="sv" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-purple-500 outline-none">
+                        </div>
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-xs font-bold text-slate-400 mb-1 text-yellow-400">MVP</label>
+                            <input type="text" id="mvp" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-yellow-500 outline-none">
+                        </div>
+                        <div class="col-span-2 sm:col-span-2">
+                            <label class="block text-xs font-bold text-slate-400 mb-1">座位區域</label>
+                            <input type="text" id="seat-info" placeholder="例: 一壘側 A 區 10 排 5 號" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none">
+                        </div>
+                        <div class="col-span-2 sm:col-span-1">
+                            <label class="block text-xs font-bold text-slate-400 mb-1">應援球隊</label>
+                            <input type="text" id="cheer-for" placeholder="支持隊伍" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-1">觀賽體驗評價</label>
+                            <div class="flex gap-2 text-2xl text-slate-600" id="rating-stars">
+                                <button type="button" data-val="1" class="hover:text-yellow-400 transition-colors"><i class="fa-solid fa-star"></i></button>
+                                <button type="button" data-val="2" class="hover:text-yellow-400 transition-colors"><i class="fa-solid fa-star"></i></button>
+                                <button type="button" data-val="3" class="hover:text-yellow-400 transition-colors"><i class="fa-solid fa-star"></i></button>
+                                <button type="button" data-val="4" class="hover:text-yellow-400 transition-colors"><i class="fa-solid fa-star"></i></button>
+                                <button type="button" data-val="5" class="hover:text-yellow-400 transition-colors"><i class="fa-solid fa-star"></i></button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-1">現場照片</label>
+                            <label class="flex flex-col items-center justify-center w-full h-[60px] border-2 border-dashed border-slate-600 rounded-lg cursor-pointer hover:bg-slate-800 hover:border-emerald-500 transition-all relative overflow-hidden group">
+                                <div class="flex flex-col items-center justify-center pt-2 pb-2">
+                                    <p class="text-xs text-slate-400 group-hover:text-emerald-400" id="upload-text"><i class="fa-solid fa-camera mr-2"></i>上傳照片</p>
+                                </div>
+                                <input id="photo-file" type="file" accept="image/*" class="hidden" />
+                                <div id="preview-container" class="absolute inset-0 hidden bg-black">
+                                    <img id="photo-preview" class="w-full h-full object-cover opacity-60">
+                                    <button type="button" id="btn-remove-photo" class="absolute top-1 right-1 bg-red-500/80 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs hover:bg-red-500 z-10"><i class="fa-solid fa-times"></i></button>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 mb-1">觀賽筆記</label>
+                        <textarea id="notes" rows="3" placeholder="記錄今天的精彩瞬間、全壘打、或者好吃的球場美食..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none resize-none"></textarea>
+                    </div>
+
+                    <!-- 表單控制按鈕 -->
+                    <div class="flex gap-3 pt-2">
+                        <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg shadow-lg shadow-emerald-900/50 transition-all"><i class="fa-solid fa-check mr-2"></i>儲存紀錄</button>
+                        <button type="button" id="btn-clear-log" class="px-4 bg-slate-700 hover:bg-slate-600 text-white font-bold py-2.5 rounded-lg transition-all"><i class="fa-solid fa-eraser"></i></button>
+                        
+                        <!-- 編輯模式才顯示的按鈕 -->
+                        <button type="button" id="btn-edit-log" class="hidden flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg shadow-lg shadow-blue-900/50 transition-all"><i class="fa-solid fa-ticket mr-2"></i>產生實體票券</button>
+                        <button type="button" id="btn-delete-log" class="hidden px-4 bg-red-900 hover:bg-red-800 text-white font-bold py-2.5 rounded-lg transition-all"><i class="fa-solid fa-trash"></i></button>
                     </div>
                 </form>
             </div>
-        </section>
+        </div>
     </main>
 
-    <!-- Historical Logs Section -->
-    <section class="max-w-7xl mx-auto px-4 mt-2 w-full">
-        <div class="bg-emerald-950/10 border border-emerald-800/40 rounded-xl p-5 shadow-lg">
-            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-emerald-900/40 pb-3.5 mb-5">
-                <div>
-                    <h2 class="text-base font-black text-white flex items-center gap-1.5">
-                        <i class="fa-solid fa-ticket text-gold-400"></i> 我的進場歷史足跡
-                    </h2>
-                    <p class="text-[11px] text-gray-400">點擊下方卡片，展開專屬紀念票卡或進行編輯</p>
-                </div>
-                <!-- Filtering Tools -->
-                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                    <select id="filter-league" class="bg-emerald-950 border border-emerald-850 rounded-lg p-2 text-xs text-gold-400 outline-none cursor-pointer font-sans focus:ring-1 focus:ring-emerald-500 flex-1 sm:flex-none">
-                        <option value="" class="bg-emerald-950">所有聯盟</option>
-                        <option value="CPBL" class="bg-emerald-950">CPBL 中華職棒</option>
-                        <option value="NPB" class="bg-emerald-950">NPB 日本職棒</option>
-                    </select>
-                    <select id="filter-stadium" class="bg-emerald-950 border border-emerald-850 rounded-lg p-2 text-xs text-emerald-300 outline-none cursor-pointer font-sans focus:ring-1 focus:ring-emerald-500 flex-1 sm:flex-none">
-                        <!-- Populated dynamically -->
-                    </select>
-                    <input type="text" id="search-keyword" placeholder="搜尋 隊名/MVP/筆記..." class="bg-emerald-950 border border-emerald-850 rounded-lg p-2 text-xs text-white outline-none focus:ring-1 focus:ring-emerald-500 w-full sm:w-48">
-                </div>
-            </div>
-
-            <!-- Grid Container for Log Cards -->
-            <div id="logs-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <!-- Dynamically injected journal cards -->
+    <div id="ticket-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="relative w-full max-w-md">
+            <button id="close-ticket" class="absolute -top-12 right-0 text-white hover:text-emerald-400 text-xl"><i class="fa-solid fa-times"></i> 關閉</button>
+            <div id="ticket-content" class="ticket-card p-6 w-full">
+                <!-- JS Inject -->
             </div>
         </div>
-    </section>
-
-    <!-- Classical Retro Ticket Stub Modal -->
-    <div id="ticket-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="relative bg-emerald-950 border border-emerald-850 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-fade-in">
-            <!-- Close Button -->
-            <button id="btn-close-ticket" class="absolute right-3.5 top-3.5 z-10 w-7 h-7 rounded-full bg-emerald-900 hover:bg-emerald-850 border border-emerald-850 text-emerald-300 flex items-center justify-center transition-colors">
-                <i class="fa-solid fa-xmark text-xs"></i>
-            </button>
-            
-            <div id="ticket-inner-container" class="p-5 space-y-3.5">
-                <!-- Retro realistic baseball ticket layout -->
-                <div id="physical-ticket" class="bg-gradient-to-r from-[#113220] to-[#0a2014] rounded-xl border border-emerald-700/40 shadow-inner overflow-hidden flex flex-col relative">
-                    <!-- Ticket Punch Holes Decorator -->
-                    <div class="absolute left-[-6px] top-[55%] w-3 h-6 bg-emerald-950 rounded-r-full border border-y-emerald-700/40 border-r-emerald-700/40 z-10"></div>
-                    <div class="absolute right-[-6px] top-[55%] w-3 h-6 bg-emerald-950 rounded-l-full border border-y-emerald-700/40 border-l-emerald-700/40 z-10"></div>
-                    
-                    <!-- Ticket Upper Portion (Match Data Box) -->
-                    <div class="p-4 border-b border-dashed border-emerald-800 pb-5 relative">
-                        <div class="flex items-center justify-between mb-3 text-[11px]">
-                            <div class="flex items-center gap-1.5">
-                                <span id="ticket-league-badge" class="px-1.5 py-0.5 rounded text-[9px] font-black tracking-wider">CPBL</span>
-                                <span id="ticket-date-number" class="text-gold-400 font-extrabold tracking-widest bg-emerald-900/60 px-1.5 py-0.5 rounded border border-emerald-800">0000.00.00 | 場次 000</span>
-                            </div>
-                            <span id="ticket-venue-duration" class="text-emerald-300 font-bold"><i class="fa-solid fa-location-dot text-[10px]"></i> 未知球場</span>
-                        </div>
-                        
-                        <!-- Core Scoreboard Display -->
-                        <div class="flex items-center justify-around py-3">
-                            <div class="text-center w-5/12">
-                                <span id="ticket-away-team" class="text-sm font-black block text-white truncate">客隊</span>
-                                <span class="text-[9px] text-gray-400 uppercase">Away</span>
-                            </div>
-                            <div id="ticket-score-container" class="text-center bg-emerald-950/80 border border-emerald-800/80 px-2.5 py-1 rounded-lg w-2/12 min-w-[50px]">
-                                <span id="ticket-score" class="text-base font-black text-gold-400 tracking-wider">0:0</span>
-                            </div>
-                            <div class="text-center w-5/12">
-                                <span id="ticket-home-team" class="text-sm font-black block text-white truncate">主隊</span>
-                                <span class="text-[9px] text-gray-400 uppercase">Home</span>
-                            </div>
-                        </div>
-
-                        <!-- Official Box Score Details -->
-                        <div id="ticket-pitchers-box" class="grid grid-cols-2 gap-2 mt-3 text-[10px] bg-emerald-950/50 border border-emerald-900 rounded-lg p-2">
-                            <div class="text-gray-300 truncate">
-                                <span class="text-emerald-400 font-bold">勝投：</span><span id="ticket-wp">-</span>
-                            </div>
-                            <div class="text-gray-300 truncate">
-                                <span class="text-emerald-400 font-bold">敗投：</span><span id="ticket-lp">-</span>
-                            </div>
-                            <div class="text-gray-300 truncate">
-                                <span class="text-emerald-400 font-bold">救援成功：</span><span id="ticket-sv">-</span>
-                            </div>
-                            <div class="text-gray-300 truncate">
-                                <span class="text-emerald-400 font-bold">單場 MVP：</span><span id="ticket-mvp" class="font-bold text-white">-</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Ticket Lower Portion (User Memorial Notes) -->
-                    <div class="p-4 bg-emerald-900/10 relative">
-                        <div class="flex items-center justify-between gap-2 mb-2.5">
-                            <div class="text-[10px] text-gray-300 bg-emerald-950/80 px-2 py-0.5 rounded border border-emerald-900">
-                                <i class="fa-solid fa-couch text-[9px]"></i> 座位：<span id="ticket-seat" class="font-bold text-white">-</span>
-                            </div>
-                            
-                            <div id="ticket-rating" class="text-gold-400 flex gap-0.5 text-[10px]">
-                                <!-- Stars Injected Dynamically -->
-                            </div>
-                        </div>
-
-                        <!-- User Memory Notes -->
-                        <div class="bg-emerald-950/60 border border-emerald-900 rounded-lg p-2.5 mb-2.5">
-                            <p class="text-[10px] text-emerald-400 font-bold mb-1"><i class="fa-regular fa-comment-dots"></i> 觀賽記事：</p>
-                            <p id="ticket-notes" class="text-[11px] text-gray-300 leading-relaxed italic break-words"></p>
-                        </div>
-
-                        <!-- User Uploaded Commemoration Photo -->
-                        <div id="ticket-photo-wrapper" class="hidden rounded-lg overflow-hidden border border-emerald-900 max-h-40">
-                            <img id="ticket-photo" src="" alt="現場照片" class="w-full h-full object-cover">
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Action Buttons Footer -->
-            <div class="bg-emerald-950 border-t border-emerald-900 px-5 py-3.5 flex gap-2 justify-end">
-                <button id="btn-delete-log" class="px-3.5 py-1.5 bg-red-950/50 hover:bg-red-900/80 border border-red-900 text-red-400 font-bold rounded-lg text-xs transition-colors">
-                    <i class="fa-regular fa-trash-can"></i> 刪除紀錄
-                </button>
-                <button id="btn-edit-log" class="px-4 py-1.5 bg-emerald-800 hover:bg-emerald-750 border border-emerald-700 text-white font-bold rounded-lg text-xs transition-colors">
-                    <i class="fa-solid fa-file-pen"></i> 編輯
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Custom Modal for Delete Confirmation -->
-    <div id="delete-confirm-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-emerald-950 border border-red-800 rounded-xl p-5 max-w-sm w-full text-center space-y-4">
-            <div class="w-12 h-12 bg-red-950 text-red-500 rounded-full flex items-center justify-center mx-auto text-xl border border-red-800 animate-pulse">
-                <i class="fa-solid fa-triangle-exclamation"></i>
-            </div>
-            <div>
-                <h4 class="text-sm font-bold text-white">確定要刪除這筆觀賽紀錄嗎？</h4>
-                <p class="text-xs text-gray-400 mt-1">此動作無法還原，您所記錄的相片與筆記將永遠消失。</p>
-            </div>
-            <div class="flex gap-2 justify-center">
-                <button id="btn-delete-cancel" class="px-4 py-1.5 bg-emerald-900 text-emerald-300 border border-emerald-800 rounded-lg text-xs font-bold hover:bg-emerald-850">
-                    取消保留
-                </button>
-                <button id="btn-delete-confirm" class="px-4 py-1.5 bg-red-900 hover:bg-red-800 text-white rounded-lg text-xs font-bold border border-red-700">
-                    確認刪除
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Custom Toast Notification Box -->
-    <div id="toast" class="hidden fixed bottom-6 right-6 z-50 bg-emerald-900 border border-emerald-500 text-white font-bold text-xs px-4 py-3 rounded-lg shadow-xl flex items-center gap-2 transform translate-y-2 transition-all max-w-sm">
-        <i class="fa-solid fa-circle-check text-emerald-400 text-base shrink-0" id="toast-icon"></i>
-        <span id="toast-msg" class="break-words">已儲存</span>
     </div>
 
     <script>
-        // ==========================================
-        // 1. Performance Optimizer: DOM Node Caching with Kebab-to-Camel mapping
-        // ==========================================
-        const DOM = {};
-        function cacheDOM() {
-            const ids = [
-                'search-date', 'date-final', 'btn-sync-date', 'official-redirect-card',
-                'stadium-table-body', 'tab-stadium-cpbl', 'tab-stadium-npb', 'form-league',
-                'game-number', 'match-duration', 'away-team', 'away-score', 'home-team',
-                'home-score', 'venue', 'wp', 'lp', 'sv', 'mvp', 'seat-info', 'cheer-for',
-                'notes', 'photo-file', 'upload-text', 'preview-container', 'btn-remove-photo',
-                'current-log-id', 'form-log', 'btn-cancel', 'filter-league', 'filter-stadium',
-                'search-keyword', 'logs-container', 'ticket-modal', 'btn-close-ticket',
-                'ticket-league-badge', 'ticket-date-number', 'ticket-venue-duration',
-                'ticket-away-team', 'ticket-home-team', 'ticket-score', 'ticket-wp', 'ticket-lp',
-                'ticket-sv', 'ticket-mvp', 'ticket-seat', 'ticket-notes', 'ticket-rating',
-                'ticket-photo-wrapper', 'ticket-photo', 'btn-delete-log', 'btn-edit-log',
-                'delete-confirm-modal', 'btn-delete-cancel', 'btn-delete-confirm', 'toast',
-                'toast-msg', 'toast-icon', 'btn-export', 'btn-import-trigger', 'btn-import',
-                'search-league-cpbl', 'search-league-npb'
-            ];
-            ids.forEach(id => {
-                // Convert to camelCase: 'stadium-table-body' -> 'stadiumTableBody'
-                const camelKey = id.replace(/-([a-z])/g, g => g[1].toUpperCase());
-                DOM[camelKey] = document.getElementById(id);
-            });
-        }
+        // 常數設定 (球隊、球場)
+        const CPBL_TEAMS = ["統一7-ELEVEn獅", "中信兄弟", "樂天桃猿", "台鋼雄鷹", "味全龍", "富邦悍將"];
+        const NPB_TEAMS = ["巨人", "ヤクルト", "中日", "阪神", "広島", "DeNA", "日本ハム", "楽天", "西武", "ロッテ", "オリックス", "ソフトバンク"];
+        
+        const CPBL_STADIUM_LIST = ["台北大巨蛋", "天母棒球場", "新莊棒球場", "樂天桃園棒球場", "洲際棒球場", "台南棒球場", "澄清湖棒球場", "嘉義市棒球場", "花蓮棒球場", "台東棒球場", "斗六棒球場"];
+        const NPB_STADIUM_LIST = ["東京ドーム", "明治神宮野球場", "横浜スタジアム", "阪神甲子園球場", "MAZDA Zoom-Zoom スタジアム広島", "バンテリンドーム ナゴヤ", "エスコンフィールド HOKKAIDO", "楽天モバイルパーク宮城", "ベルーナドーム", "ZOZOマリンスタジアム", "京セラドーム大阪", "みずほPayPayドーム福岡"];
 
-        // ==========================================
-        // 2. Global Application State
-        // ==========================================
-        const DB_NAME = 'BaseNoteLocalDB_V6';
-        const DB_VERSION = 1;
-        let db;
+        // 核心變數
+        const DOM = {};
         let appLogs = [];
         let currentRating = 0;
         let selectedPhotoBase64 = null;
-        let stadiumFilterValue = "";
-        let currentSearchLeague = "CPBL";
-        let currentStadiumTab = "CPBL";
+        let currentViewingId = null;
 
-        // Constants Stadium Lists
-        const CPBL_STADIUM_LIST = [
-            "台北大巨蛋", "天母棒球場", "新莊棒球場", "樂天桃園棒球場", 
-            "臺中洲際棒球場", "臺南市立棒球場", "澄清湖棒球場", "斗六棒球場", 
-            "花蓮縣立體育場", "台東縣立體育場"
-        ];
+        // 系統初始化
+        window.onload = async function() {
+            cacheDOM();
+            setupIndexedDB();
+            
+            // 初始日期設定
+            const today = new Date();
+            const formattedToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            DOM.searchDate.value = formattedToday;
+            DOM.dateFinal.value = formattedToday;
 
-        const NPB_STADIUM_LIST = [
-            "明治神宮野球場", "橫濱球場", "東京巨蛋", "阪神甲子園球場", "京瓷巨蛋大阪",
-            "萬特力巨蛋名古屋", "福岡PayPay巨蛋", "ZOZO海洋球場", "Belluna巨蛋", 
-            "樂天行動球場宮城", "MAZDA Zoom-Zoom 廣島球場", "ES CON FIELD HOKKAIDO", 
-            "札幌巨蛋", "ほっともっとフィールド神戸"
-        ];
+            // 初始化選單與 UI
+            populateTeamDropdowns("CPBL");
+            populateVenueDropdown("CPBL");
+            updateSearchCard();
+            setupEventListeners();
+        };
 
-        // ==========================================
-        // 3. Database Engine (IndexedDB V6)
-        // ==========================================
-        function initDB() {
-            return new Promise((resolve, reject) => {
-                const request = indexedDB.open(DB_NAME, DB_VERSION);
-                request.onupgradeneeded = function(e) {
-                    const dbInstance = e.target.result;
-                    if (!dbInstance.objectStoreNames.contains('user_attendance')) {
-                        const store = dbInstance.createObjectStore('user_attendance', { keyPath: 'id', autoIncrement: true });
-                        store.createIndex('date', 'date', { unique: false });
-                        store.createIndex('venue', 'venue', { unique: false });
-                        store.createIndex('league', 'league', { unique: false });
-                    }
-                };
-                request.onsuccess = function(e) {
-                    db = e.target.result;
-                    resolve(db);
-                };
-                request.onerror = function(e) {
-                    reject('資料庫加載失敗: ' + e.target.error);
-                };
+        function cacheDOM() {
+            const ids = [
+                'search-date', 'date-final', 'search-league-cpbl', 'search-league-npb', 'btn-search-action',
+                'search-action-card', 'search-action-desc', 'search-action-btn-text',
+                'log-list', 'form-league', 'game-number', 'match-duration',
+                'away-team', 'away-team-custom', 'away-score', 'home-team', 'home-team-custom', 'home-score',
+                'venue', 'wp', 'lp', 'sv', 'mvp', 'seat-info', 'cheer-for', 'notes',
+                'photo-file', 'upload-text', 'preview-container', 'btn-remove-photo', 'photo-preview',
+                'form-log', 'btn-clear-log', 'btn-edit-log', 'btn-delete-log', 'current-log-id',
+                'export-btn', 'import-btn', 'import-file',
+                'ticket-modal', 'close-ticket', 'ticket-content'
+            ];
+            ids.forEach(id => {
+                // 將 kebab-case 轉換為 camelCase
+                const camelCase = id.replace(/-([a-z])/g, g => g[1].toUpperCase());
+                DOM[camelCase] = document.getElementById(id);
             });
         }
 
-        function saveAttendance(logData) {
-            return new Promise((resolve, reject) => {
-                const transaction = db.transaction(['user_attendance'], 'readwrite');
-                const store = transaction.objectStore('user_attendance');
-                let request;
-                if (logData.id) {
-                    request = store.put(logData);
-                } else {
-                    delete logData.id;
-                    request = store.add(logData);
+        function setupIndexedDB() {
+            const request = indexedDB.open("BaseNoteDB", 1);
+            request.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains("logs")) {
+                    db.createObjectStore("logs", { keyPath: "id" });
                 }
-                request.onsuccess = () => resolve(request.result);
-                request.onerror = () => reject(request.error);
-            });
-        }
-
-        function getAllAttendances() {
-            return new Promise((resolve, reject) => {
-                const transaction = db.transaction(['user_attendance'], 'readonly');
-                const store = transaction.objectStore('user_attendance');
-                const request = store.getAll();
-                request.onsuccess = () => resolve(request.result || []);
-                request.onerror = () => reject(request.error);
-            });
-        }
-
-        function deleteAttendance(id) {
-            return new Promise((resolve, reject) => {
-                const transaction = db.transaction(['user_attendance'], 'readwrite');
-                const store = transaction.objectStore('user_attendance');
-                const request = store.delete(Number(id));
-                request.onsuccess = () => resolve();
-                request.onerror = () => reject(request.error);
-            });
-        }
-
-        // ==========================================
-        // 4. Utility Helper Functions
-        // ==========================================
-        function parseDateString(dateStr) {
-            if (!dateStr) return { yyyy: '2026', mm: '06', yyyymm: '202606' };
-            const parts = dateStr.split('-');
-            return {
-                yyyy: parts[0],
-                mm: parts[1],
-                yyyymm: parts[0] + parts[1]
+            };
+            request.onsuccess = (e) => {
+                window.db = e.target.result;
+                loadLogs();
             };
         }
 
-        function showToast(msg, isError = false) {
-            DOM.toastMsg.innerText = msg;
-            if (isError) {
-                DOM.toast.classList.remove('border-emerald-500', 'bg-emerald-900');
-                DOM.toast.classList.add('border-red-500', 'bg-red-950');
-                DOM.toastIcon.className = "fa-solid fa-triangle-exclamation text-red-400 text-sm shrink-0";
-            } else {
-                DOM.toast.classList.remove('border-red-500', 'bg-red-950');
-                DOM.toast.classList.add('border-emerald-500', 'bg-emerald-900');
-                DOM.toastIcon.className = "fa-solid fa-circle-check text-emerald-400 text-sm shrink-0";
-            }
-            DOM.toast.classList.remove('hidden', 'translate-y-2');
-            if (DOM.toast.timeoutId) clearTimeout(DOM.toast.timeoutId);
-            DOM.toast.timeoutId = setTimeout(() => {
-                DOM.toast.classList.add('translate-y-2', 'hidden');
-            }, 3000);
+        function loadLogs() {
+            const tx = window.db.transaction("logs", "readonly");
+            const store = tx.objectStore("logs");
+            const req = store.getAll();
+            req.onsuccess = () => {
+                appLogs = req.result.sort((a, b) => new Date(b.date) - new Date(a.date));
+                renderLogList();
+            };
         }
 
-        // ==========================================
-        // 5. UI Synchronizer & Renderer
-        // ==========================================
-        function renderStadiumTable() {
-            const listToRender = currentStadiumTab === "CPBL" ? CPBL_STADIUM_LIST : NPB_STADIUM_LIST;
-            const visits = {};
-            listToRender.forEach(s => visits[s] = 0);
-            let otherVisits = 0;
-
-            appLogs.forEach(log => {
-                if (log.league !== currentStadiumTab) return;
-                const match = listToRender.find(s => log.venue.includes(s) || s.includes(log.venue));
-                if (match) {
-                    visits[match]++;
-                } else {
-                    otherVisits++;
-                }
-            });
-
-            let html = '';
-            listToRender.forEach(stadium => {
-                const count = visits[stadium];
-                const isUnlocked = count > 0;
-                const statusBadge = isUnlocked 
-                    ? `<span class="bg-gold-500/10 text-gold-400 px-1.5 py-0.5 rounded text-[10px] font-bold"><i class="fa-solid fa-crown text-[9px] mr-0.5"></i> 已解鎖</span>`
-                    : `<span class="text-gray-600 text-[10px]">未解鎖</span>`;
-                const isSelected = stadiumFilterValue === stadium ? "bg-emerald-900/40 font-black border-l-2 border-l-gold-400" : "";
-
-                html += `
-                    <tr data-stadium="${stadium}" class="hover:bg-emerald-950/40 cursor-pointer transition-colors ${isSelected}">
-                        <td class="p-2.5 border-b border-emerald-950/40 font-medium">${stadium}</td>
-                        <td class="p-2.5 border-b border-emerald-950/40 text-center ${isUnlocked ? 'text-gold-400 font-semibold' : 'text-gray-400'}">${count} 次</td>
-                        <td class="p-2.5 border-b border-emerald-950/40 text-center">${statusBadge}</td>
-                    </tr>
-                `;
-            });
-
-            if (otherVisits > 0) {
-                const isSelected = stadiumFilterValue === "其他" ? "bg-emerald-900/30 font-black" : "";
-                html += `
-                    <tr data-stadium="其他" class="hover:bg-emerald-950/40 cursor-pointer transition-colors ${isSelected}">
-                        <td class="p-2.5 border-b border-emerald-950/40 font-medium">其他球場</td>
-                        <td class="p-2.5 border-b border-emerald-950/40 text-center text-gold-400">${otherVisits} 次</td>
-                        <td class="p-2.5 border-b border-emerald-950/40 text-center"><span class="bg-emerald-900/40 text-emerald-300 px-1.5 py-0.5 rounded text-[10px] font-bold">解鎖</span></td>
-                    </tr>
-                `;
-            }
-            DOM.stadiumTableBody.innerHTML = html;
-        }
-
-        function renderLogs() {
-            const selectStadium = DOM.filterStadium.value;
-            const selectLeague = DOM.filterLeague.value;
-            const searchKeyword = DOM.searchKeyword.value.toLowerCase().trim();
-
-            const sortedLogs = [...appLogs].sort((a, b) => b.date.localeCompare(a.date));
-
-            const filtered = sortedLogs.filter(log => {
-                if (selectLeague && log.league !== selectLeague) return false;
-                
-                const activeStadiumFilter = selectStadium || stadiumFilterValue;
-                if (activeStadiumFilter) {
-                    if (activeStadiumFilter === "其他") {
-                        const mainList = log.league === "CPBL" ? CPBL_STADIUM_LIST : NPB_STADIUM_LIST;
-                        const inMainList = mainList.some(s => log.venue.includes(s) || s.includes(log.venue));
-                        if (inMainList) return false;
-                    } else if (!log.venue.includes(activeStadiumFilter) && !activeStadiumFilter.includes(log.venue)) {
-                        return false;
-                    }
-                }
-
-                if (searchKeyword) {
-                    const matchTeam = log.homeTeam.toLowerCase().includes(searchKeyword) || log.awayTeam.toLowerCase().includes(searchKeyword);
-                    const matchMvp = log.mvp && log.mvp.toLowerCase().includes(searchKeyword);
-                    const matchNotes = log.notes && log.notes.toLowerCase().includes(searchKeyword);
-                    const matchVenue = log.venue && log.venue.toLowerCase().includes(searchKeyword);
-                    if (!matchTeam && !matchMvp && !matchNotes && !matchVenue) return false;
-                }
-                return true;
-            });
-
-            if (filtered.length === 0) {
-                DOM.logsContainer.innerHTML = `
-                    <div class="col-span-full py-12 text-center text-gray-500 bg-emerald-950/5 rounded-xl border border-dashed border-emerald-900/40">
-                        <i class="fa-solid fa-receipt text-3xl mb-2 text-emerald-800/50"></i>
-                        <p class="text-xs">沒有符合當前篩選條件的觀賽紀錄。</p>
-                    </div>
-                `;
-                return;
-            }
-
-            DOM.logsContainer.innerHTML = filtered.map(log => {
-                let stars = '';
-                for (let i = 1; i <= 5; i++) {
-                    stars += i <= log.rating 
-                        ? `<i class="fa-solid fa-star text-gold-400 text-[10px]"></i>` 
-                        : `<i class="fa-regular fa-star text-gray-700 text-[10px]"></i>`;
-                }
-
-                const leagueBadge = log.league === "NPB" 
-                    ? `<span class="bg-blue-900/50 text-blue-300 border border-blue-800/60 px-1.5 py-0.5 rounded font-black text-[9px]">NPB</span>`
-                    : `<span class="bg-emerald-900/40 text-emerald-300 border border-emerald-800/40 px-1.5 py-0.5 rounded font-black text-[9px]">CPBL</span>`;
-
-                return `
-                    <div data-log-id="${log.id}" class="bg-emerald-950/20 border border-emerald-800/40 hover:border-emerald-500 hover:shadow-lg rounded-xl p-4.5 cursor-pointer transition-all flex flex-col justify-between">
-                        <div>
-                            <div class="flex items-center justify-between gap-2 mb-3 text-[10px]">
-                                <div class="flex items-center gap-1.5">
-                                    ${leagueBadge}
-                                    <span class="text-gray-400 font-bold">${log.date.replace(/-/g, '.')}</span>
-                                </div>
-                                <span class="bg-emerald-900/20 text-gray-300 px-2 py-0.5 rounded font-bold border border-emerald-800/30">${log.gameNumber || '未填場次'}</span>
-                            </div>
-
-                            <div class="flex items-center justify-between mb-3 border-b border-emerald-900/40 pb-2.5">
-                                <div class="text-left w-5/12">
-                                    <span class="font-extrabold text-xs text-white block truncate">${log.awayTeam}</span>
-                                    <span class="block text-[8px] text-gray-400 uppercase">Away</span>
-                                </div>
-                                <div class="bg-emerald-950/80 px-2.5 py-1 rounded border border-emerald-800/60 text-xs font-black text-gold-400 tracking-wider">
-                                    ${log.awayScore} : ${log.homeScore}
-                                </div>
-                                <div class="text-right w-5/12">
-                                    <span class="font-extrabold text-xs text-white block truncate">${log.homeTeam}</span>
-                                    <span class="block text-[8px] text-gray-400 uppercase">Home</span>
-                                </div>
-                            </div>
-
-                            <div class="space-y-1 text-[11px]">
-                                <p class="text-gray-300 flex items-center gap-1.5 truncate">
-                                    <i class="fa-solid fa-location-dot text-emerald-500 w-3"></i>
-                                    ${log.venue} ${log.matchDuration ? `(${log.matchDuration})` : ''}
-                                </p>
-                                ${log.mvp ? `
-                                <p class="text-gray-300 flex items-center gap-1.5 truncate">
-                                    <i class="fa-solid fa-award text-gold-400 w-3"></i>
-                                    MVP：<span class="text-gold-400 font-semibold">${log.mvp}</span>
-                                </p>
-                                ` : ''}
-                            </div>
-                        </div>
-
-                        <div class="mt-3.5 border-t border-emerald-950 pt-2.5 flex flex-col gap-1.5">
-                            <div class="flex items-center justify-between">
-                                <div class="flex gap-0.5">${stars}</div>
-                                <span class="text-[9px] text-emerald-400/80">${log.cheerFor === "中立" ? "中立觀賽" : `支持${log.cheerFor}`}</span>
-                            </div>
-                            <p class="text-[10px] text-gray-400 line-clamp-1 italic leading-relaxed">
-                                ${log.notes ? `「${log.notes}」` : '點選展開經典擬真票卡編寫回憶...'}
-                            </p>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // ==========================================
-        // 6. Dynamic Redirect Card System
-        // ==========================================
-        function updateSearchCard() {
-            const dateVal = DOM.searchDate.value;
-            if (!dateVal) {
-                DOM.officialRedirectCard.innerHTML = `
-                    <div class="text-center py-4 text-gray-400 text-xs">
-                        <i class="fa-solid fa-circle-info text-emerald-500 mb-1 block"></i>
-                        請先選取上方日期以拼裝官方賽程連結。
-                    </div>
-                `;
-                return;
-            }
-
-            const { yyyy, mm } = parseDateString(dateVal);
-            const displayMonth = parseInt(mm, 10);
-
-            if (currentSearchLeague === "CPBL") {
-                DOM.officialRedirectCard.className = "p-3.5 bg-rose-950/20 border border-rose-900/30 rounded-lg flex flex-col gap-2 transition-all";
-                DOM.officialRedirectCard.innerHTML = `
-                    <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-file-pdf text-rose-400 text-sm"></i>
-                        <span class="text-[11px] text-rose-300 font-bold">中職官網 PDF 賽程表對齊</span>
-                    </div>
-                    <p class="text-[10px] text-gray-400 leading-relaxed">
-                        已自動為您定位 ${yyyy} 年 ${displayMonth} 月。點擊下方按鈕直接開啟中職官方賽程 PDF 檔，查閱對應勝敗投與精彩 MVP 戰報！
-                    </p>
-                    <button id="btn-redirect-official" type="button" class="w-full py-1.5 bg-rose-900/60 hover:bg-rose-800 text-white text-xs font-bold rounded border border-rose-800/80 transition-all flex items-center justify-center gap-1.5 shadow">
-                        <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i> 開啟中職 ${yyyy} 年 ${displayMonth} 月賽程 PDF
-                    </button>
-                `;
-            } else {
-                DOM.officialRedirectCard.className = "p-3.5 bg-blue-950/20 border border-blue-900/30 rounded-lg flex flex-col gap-2 transition-all";
-                DOM.officialRedirectCard.innerHTML = `
-                    <div class="flex items-center gap-2">
-                        <i class="fa-solid fa-calendar-days text-blue-400 text-sm"></i>
-                        <span class="text-[11px] text-blue-300 font-bold">日本職棒當月詳細日程</span>
-                    </div>
-                    <p class="text-[10px] text-gray-400 leading-relaxed">
-                        已自動為您定位 ${yyyy} 年 ${displayMonth} 月。點擊下方按鈕將直達 NPB.jp 官網，獲取所有比賽結果。
-                    </p>
-                    <button id="btn-redirect-official" type="button" class="w-full py-1.5 bg-blue-900/60 hover:bg-blue-800 text-white text-xs font-bold rounded border border-blue-800/80 transition-all flex items-center justify-center gap-1.5 shadow">
-                        <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i> 開啟日職 ${yyyy} 年 ${displayMonth} 月詳細日程
-                    </button>
-                `;
-            }
-
-            document.getElementById('btn-redirect-official').addEventListener('click', executeSearchAction);
-        }
-
-        function executeSearchAction() {
-            const dateVal = DOM.searchDate.value;
-            if (!dateVal) {
-                showToast("請選擇日期", true);
-                return;
-            }
-            const { yyyy, mm } = parseDateString(dateVal);
-            if (currentSearchLeague === "CPBL") {
-                const url = `https://www.cpbl.com.tw/files/GameDets/${yyyy}/A/CPBL%E4%B8%80%E8%BB%8D%E4%BE%8B%E8%A1%8C%E8%B3%BD_${yyyy}${mm}.pdf`;
-                window.open(url, '_blank');
-            } else {
-                const url = `https://npb.jp/games/${yyyy}/schedule_${mm}_detail.html`;
-                window.open(url, '_blank');
-            }
+        function populateTeamDropdowns(league) {
+            const teams = league === "CPBL" ? CPBL_TEAMS : NPB_TEAMS;
+            const optionsHTML = `<option value="">選擇隊伍...</option>` + 
+                                teams.map(t => `<option value="${t}">${t}</option>`).join('') + 
+                                `<option value="自行輸入">(自行輸入)</option>`;
+            
+            DOM.awayTeam.innerHTML = optionsHTML;
+            DOM.homeTeam.innerHTML = optionsHTML;
+            
+            DOM.awayTeamCustom.classList.add('hidden');
+            DOM.awayTeamCustom.required = false;
+            DOM.homeTeamCustom.classList.add('hidden');
+            DOM.homeTeamCustom.required = false;
         }
 
         function populateVenueDropdown(league) {
@@ -835,472 +348,416 @@
             });
         }
 
-        function populateFilterStadium() {
-            DOM.filterStadium.innerHTML = '<option value="">所有球場</option>';
-            const activeLeague = DOM.filterLeague.value;
-            let list = [];
-            if (!activeLeague) {
-                list = [...CPBL_STADIUM_LIST, ...NPB_STADIUM_LIST];
+        function updateSearchCard() {
+            const league = document.querySelector('input[name="search-league"]:checked').value;
+            const dateStr = DOM.searchDate.value;
+            if (!dateStr) return;
+
+            const [yyyy, mm] = dateStr.split('-');
+            
+            if (league === "CPBL") {
+                DOM.searchActionCard.className = "bg-rose-950/40 border border-rose-900/50 p-3 rounded-lg flex items-center justify-between transition-colors group-hover:bg-rose-900/60";
+                DOM.searchActionBtnText.innerHTML = `<i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> 搜尋 ${yyyy} 年 ${mm} 月賽程`;
+                DOM.searchActionDesc.textContent = "開啟 CPBL 官方當月賽程表";
             } else {
-                list = activeLeague === "CPBL" ? CPBL_STADIUM_LIST : NPB_STADIUM_LIST;
+                DOM.searchActionCard.className = "bg-blue-950/40 border border-blue-900/50 p-3 rounded-lg flex items-center justify-between transition-colors group-hover:bg-blue-900/60";
+                DOM.searchActionBtnText.innerHTML = `<i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> 搜尋 ${yyyy} 年 ${mm} 月賽程`;
+                DOM.searchActionDesc.textContent = "開啟 NPB 官網詳細日程頁面";
             }
-            list.forEach(stadium => {
-                const opt = document.createElement('option');
-                opt.value = stadium;
-                opt.textContent = stadium;
-                DOM.filterStadium.appendChild(opt);
-            });
         }
 
-        // ==========================================
-        // 7. Core Form & Image Optimization Handler
-        // ==========================================
-        function resetForm() {
-            DOM.formLog.reset();
-            DOM.currentLogId.value = "";
-            currentRating = 0;
-            updateStarsUI(0);
-            selectedPhotoBase64 = null;
-            DOM.previewContainer.classList.add('hidden');
-            DOM.uploadText.innerText = "上傳現場紀念照";
-            DOM.photoFile.value = "";
-            
-            const currentSearchDate = DOM.searchDate.value;
-            DOM.dateFinal.value = currentSearchDate || new Date().toISOString().split('T')[0];
-            populateVenueDropdown(DOM.formLeague.value);
-        }
-
-        function updateStarsUI(val) {
-            document.querySelectorAll('#rating-stars button').forEach(btn => {
-                const btnVal = Number(btn.dataset.val);
-                const icon = btn.querySelector('i');
-                icon.className = btnVal <= val ? "fa-solid fa-star text-gold-400" : "fa-solid fa-star text-gray-600 hover:text-gold-400";
-            });
-        }
-
-        // Senior Pro Optimizer: Base64 Image Compression to protect IndexedDB footprint
-        function handleImageUpload(file) {
-            if (!file) return;
-            const maxDimension = 800; // Optimal for high density screens in layout
-            const reader = new FileReader();
-            
-            reader.onload = function(evt) {
-                const img = new Image();
-                img.onload = function() {
-                    let width = img.width;
-                    let height = img.height;
-
-                    if (width > maxDimension || height > maxDimension) {
-                        if (width > height) {
-                            height = Math.round((height * maxDimension) / width);
-                            width = maxDimension;
-                        } else {
-                            width = Math.round((width * maxDimension) / height);
-                            height = maxDimension;
+        function compressImage(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        let width = img.width;
+                        let height = img.height;
+                        
+                        // 最大寬度 800px
+                        const MAX_WIDTH = 800;
+                        if (width > MAX_WIDTH) {
+                            height = Math.round((height * MAX_WIDTH) / width);
+                            width = MAX_WIDTH;
                         }
-                    }
-
-                    const canvas = document.createElement('canvas');
-                    canvas.width = width;
-                    canvas.height = height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, width, height);
-
-                    // Compress to JPEG with 0.7 quality
-                    selectedPhotoBase64 = canvas.toDataURL('image/jpeg', 0.7);
-                    DOM.previewContainer.classList.remove('hidden');
-                    DOM.uploadText.innerText = "已壓縮照片";
-                    showToast("現場紀念照已就緒且智慧壓縮完畢！");
+                        
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        
+                        // 轉出壓縮後的 JPEG
+                        resolve(canvas.toDataURL('image/jpeg', 0.7));
+                    };
+                    img.src = e.target.result;
                 };
-                img.src = evt.target.result;
-            };
-            reader.readAsDataURL(file);
+                reader.readAsDataURL(file);
+            });
         }
 
-        // ==========================================
-        // 8. Retro Ticket Stub Modal Logic
-        // ==========================================
-        let currentViewingId = null;
-
-        function openTicket(id) {
-            const log = appLogs.find(l => l.id === Number(id));
-            if (!log) return;
-
-            currentViewingId = id;
-
-            DOM.ticketLeagueBadge.innerText = log.league || "CPBL";
-            DOM.ticketLeagueBadge.className = log.league === "NPB"
-                ? "bg-blue-900 text-blue-300 border border-blue-800/80 px-1.5 py-0.5 rounded text-[9px] font-black tracking-wider"
-                : "bg-emerald-900 text-emerald-300 border border-emerald-800/80 px-1.5 py-0.5 rounded text-[9px] font-black tracking-wider";
-
-            DOM.ticketDateNumber.innerText = `${log.date.replace(/-/g, '.')} | ${log.gameNumber || '未登錄'}`;
-            DOM.ticketVenueDuration.innerHTML = `<i class="fa-solid fa-location-dot text-[10px]"></i> ${log.venue} ${log.matchDuration ? `| ${log.matchDuration}` : ''}`;
-            DOM.ticketAwayTeam.innerText = log.awayTeam;
-            DOM.ticketHomeTeam.innerText = log.homeTeam;
-            DOM.ticketScore.innerText = `${log.awayScore} : ${log.homeScore}`;
-
-            DOM.ticketWp.innerText = log.wp || '無紀錄';
-            DOM.ticketLp.innerText = log.lp || '無紀錄';
-            DOM.ticketSv.innerText = log.sv || '無紀錄';
-            DOM.ticketMvp.innerText = log.mvp || '無紀錄';
-
-            DOM.ticketSeat.innerText = log.seatInfo || '無座資訊';
-            DOM.ticketNotes.innerText = log.notes || '點擊下方進行編輯，補上您今日熱血的觀戰記事！';
-
-            let stars = '';
-            for (let i = 1; i <= 5; i++) {
-                stars += i <= log.rating 
-                    ? `<i class="fa-solid fa-star"></i>` 
-                    : `<i class="fa-regular fa-star text-gray-700"></i>`;
-            }
-            DOM.ticketRating.innerHTML = stars;
-
-            if (log.photo) {
-                DOM.ticketPhoto.src = log.photo;
-                DOM.ticketPhotoWrapper.classList.remove('hidden');
-            } else {
-                DOM.ticketPhotoWrapper.classList.add('hidden');
-            }
-
-            DOM.ticketModal.classList.remove('hidden');
-        }
-
-        // ==========================================
-        // 9. High Performance Backup System
-        // ==========================================
-        function exportBackup() {
-            if (appLogs.length === 0) {
-                showToast("目前尚無可供備份導出的資料", true);
-                return;
-            }
-            const blob = new Blob([JSON.stringify(appLogs, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `BaseNote_Logbook_Backup_${new Date().toISOString().split('T')[0]}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast("歷史紀錄備份匯出成功！");
-        }
-
-        async function importBackup(file) {
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async function(evt) {
-                try {
-                    const imported = JSON.parse(evt.target.result);
-                    if (!Array.isArray(imported)) throw new Error("無效的資料格式");
-
-                    const tx = db.transaction(['user_attendance'], 'readwrite');
-                    const store = tx.objectStore('user_attendance');
-                    
-                    for (let item of imported) {
-                        delete item.id; // Allow auto-increment key reconstruction
-                        await new Promise((res, rej) => {
-                            const req = store.add(item);
-                            req.onsuccess = res;
-                            req.onerror = rej;
-                        });
-                    }
-
-                    appLogs = await getAllAttendances();
-                    renderStadiumTable();
-                    renderLogs();
-                    showToast(`備份復原完畢！成功導入 ${imported.length} 筆歷史足跡。`);
-                } catch (e) {
-                    showToast("還原失敗，請確保 JSON 備份檔完好無缺", true);
-                }
-            };
-            reader.readAsText(file);
-        }
-
-        // ==========================================
-        // 10. Decoupled Lifecycle Event Listeners
-        // ==========================================
         function setupEventListeners() {
-            // Quick Date & Redirection
-            DOM.searchLeagueCpbl.addEventListener('click', function() {
-                currentSearchLeague = "CPBL";
-                this.className = "flex-1 py-1.5 text-center text-xs font-bold rounded transition-all bg-emerald-800 text-white shadow";
-                DOM.searchLeagueNpb.className = "flex-1 py-1.5 text-center text-xs font-bold rounded transition-all text-gray-400 hover:text-white";
-                updateSearchCard();
-            });
-
-            DOM.searchLeagueNpb.addEventListener('click', function() {
-                currentSearchLeague = "NPB";
-                this.className = "flex-1 py-1.5 text-center text-xs font-bold rounded transition-all bg-blue-800 text-white shadow";
-                DOM.searchLeagueCpbl.className = "flex-1 py-1.5 text-center text-xs font-bold rounded transition-all text-gray-400 hover:text-white";
-                updateSearchCard();
-            });
-
+            // 搜尋列事件
             DOM.searchDate.addEventListener('change', updateSearchCard);
+            DOM.searchLeagueCpbl.addEventListener('change', updateSearchCard);
+            DOM.searchLeagueNpb.addEventListener('change', updateSearchCard);
 
-            // Dynamically sync and redirect via "搜尋賽程" button
-            DOM.btnSyncDate.addEventListener('click', function() {
-                const searchDateVal = DOM.searchDate.value;
-                if (!searchDateVal) {
-                    showToast("請先選取上方日期", true);
-                    return;
+            // 執行官網搜尋
+            DOM.btnSearchAction.addEventListener('click', () => {
+                const dateStr = DOM.searchDate.value;
+                if (!dateStr) return;
+                
+                // 自動帶入表單日期
+                DOM.dateFinal.value = dateStr;
+                
+                const league = document.querySelector('input[name="search-league"]:checked').value;
+                const [yyyy, mm] = dateStr.split('-');
+                
+                let targetUrl = "";
+                if (league === "CPBL") {
+                    targetUrl = `https://www.cpbl.com.tw/files/GameDets/${yyyy}/A/CPBL一軍例行賽_${yyyy}${mm}.pdf`;
+                } else {
+                    targetUrl = `https://npb.jp/games/${yyyy}/schedule_${mm}_detail.html`;
                 }
-                DOM.dateFinal.value = searchDateVal;
-                DOM.formLeague.value = currentSearchLeague;
-                populateVenueDropdown(currentSearchLeague);
-                updateSearchCard();
-                showToast(`已將日期 ${searchDateVal} 自動同步至右側紀錄表！`);
+                
+                window.open(targetUrl, '_blank');
             });
 
-            // Stadium stats tab selector
-            DOM.tabStadiumCpbl.addEventListener('click', function() {
-                currentStadiumTab = "CPBL";
-                this.className = "px-2.5 py-1 rounded font-bold transition-all bg-emerald-800 text-white";
-                DOM.tabStadiumNpb.className = "px-2.5 py-1 rounded font-bold transition-all text-gray-400";
-                renderStadiumTable();
-            });
-
-            DOM.tabStadiumNpb.addEventListener('click', function() {
-                currentStadiumTab = "NPB";
-                this.className = "px-2.5 py-1 rounded font-bold transition-all bg-blue-800 text-white";
-                DOM.tabStadiumCpbl.className = "px-2.5 py-1 rounded font-bold transition-all text-gray-400";
-                renderStadiumTable();
-            });
-
-            // Form Logic
+            // 表單聯賽切換
             DOM.formLeague.addEventListener('change', function() {
                 populateVenueDropdown(this.value);
+                populateTeamDropdowns(this.value);
             });
 
+            // 隊伍選單 "自行輸入" 邏輯
+            const handleTeamSelectChange = (selectElem, customInputElem) => {
+                if (selectElem.value === "自行輸入") {
+                    customInputElem.classList.remove('hidden');
+                    customInputElem.required = true;
+                } else {
+                    customInputElem.classList.add('hidden');
+                    customInputElem.required = false;
+                    customInputElem.value = '';
+                }
+            };
+            DOM.awayTeam.addEventListener('change', () => handleTeamSelectChange(DOM.awayTeam, DOM.awayTeamCustom));
+            DOM.homeTeam.addEventListener('change', () => handleTeamSelectChange(DOM.homeTeam, DOM.homeTeamCustom));
+
+            // 星星評分
             document.querySelectorAll('#rating-stars button').forEach(btn => {
                 btn.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    currentRating = Number(this.dataset.val);
+                    currentRating = parseInt(this.dataset.val);
                     updateStarsUI(currentRating);
                 });
             });
 
-            // Standard Event Delegation for Stadium stats filtration click
-            DOM.stadiumTableBody.addEventListener('click', function(e) {
-                const row = e.target.closest('tr');
-                if (!row) return;
-                const stadium = row.dataset.stadium;
-                if (stadiumFilterValue === stadium) {
-                    stadiumFilterValue = "";
-                    DOM.filterStadium.value = "";
-                } else {
-                    stadiumFilterValue = stadium;
-                    if (stadium === "其他") {
-                        DOM.filterStadium.value = "";
-                    } else {
-                        DOM.filterStadium.value = stadium;
-                    }
+            // 圖片上傳
+            DOM.photoFile.addEventListener('change', async function(e) {
+                if (e.target.files && e.target.files[0]) {
+                    const file = e.target.files[0];
+                    selectedPhotoBase64 = await compressImage(file);
+                    DOM.photoPreview.src = selectedPhotoBase64;
+                    DOM.previewContainer.classList.remove('hidden');
+                    DOM.uploadText.classList.add('hidden');
                 }
-                renderStadiumTable();
-                renderLogs();
-                showToast(`已篩選球場: ${stadiumFilterValue || '全部球場'}`);
             });
 
-            // Image Upload Compressor binder
-            DOM.photoFile.addEventListener('change', function(e) {
-                const file = e.target.files[0];
-                handleImageUpload(file);
-            });
-
-            DOM.btnRemovePhoto.addEventListener('click', function() {
+            DOM.btnRemovePhoto.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 selectedPhotoBase64 = null;
                 DOM.photoFile.value = "";
                 DOM.previewContainer.classList.add('hidden');
-                DOM.uploadText.innerText = "上傳現場紀念照";
-                showToast("紀念照片已移除");
+                DOM.uploadText.classList.remove('hidden');
             });
 
-            // Modal Actions binder
-            DOM.logsContainer.addEventListener('click', function(e) {
-                const card = e.target.closest('[data-log-id]');
-                if (!card) return;
-                openTicket(card.dataset.logId);
-            });
-
-            DOM.btnCloseTicket.addEventListener('click', () => {
-                DOM.ticketModal.classList.add('hidden');
-                currentViewingId = null;
-            });
-
-            DOM.ticketModal.addEventListener('click', function(e) {
-                if (e.target === this) {
-                    this.classList.add('hidden');
-                    currentViewingId = null;
-                }
-            });
-
+            // 表單提交與清除
+            DOM.formLog.addEventListener('submit', handleFormSubmit);
+            DOM.btnClearLog.addEventListener('click', resetForm);
+            
+            // 刪除與票券按鈕
             DOM.btnDeleteLog.addEventListener('click', () => {
-                DOM.ticketModal.classList.add('hidden');
-                DOM.deleteConfirmModal.classList.remove('hidden');
-            });
-
-            DOM.btnDeleteCancel.addEventListener('click', () => {
-                DOM.deleteConfirmModal.classList.add('hidden');
-                if (currentViewingId) openTicket(currentViewingId);
-            });
-
-            DOM.btnDeleteConfirm.addEventListener('click', async () => {
                 if (!currentViewingId) return;
-                try {
-                    await deleteAttendance(currentViewingId);
-                    appLogs = appLogs.filter(l => l.id !== currentViewingId);
-                    renderStadiumTable();
-                    renderLogs();
-                    DOM.deleteConfirmModal.classList.add('hidden');
-                    currentViewingId = null;
-                    showToast("該觀賽足跡已徹底清除！");
-                } catch (e) {
-                    showToast("刪除時發生異常，請重試", true);
-                }
+                Swal.fire({
+                    title: '確定要刪除此紀錄嗎？', text: "刪除後無法恢復！", icon: 'warning',
+                    showCancelButton: true, confirmButtonColor: '#ef4444', cancelButtonColor: '#475569',
+                    confirmButtonText: '是的，刪除', cancelButtonText: '取消', background: '#1e293b', color: '#fff'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        const tx = window.db.transaction("logs", "readwrite");
+                        tx.objectStore("logs").delete(currentViewingId);
+                        tx.oncomplete = () => { loadLogs(); resetForm(); };
+                    }
+                });
             });
 
             DOM.btnEditLog.addEventListener('click', () => {
                 if (!currentViewingId) return;
                 const log = appLogs.find(l => l.id === currentViewingId);
-                if (!log) return;
+                if (log) generateTicket(log);
+            });
+            DOM.closeTicket.addEventListener('click', () => DOM.ticketModal.classList.add('hidden'));
 
-                DOM.formLeague.value = log.league;
-                populateVenueDropdown(log.league);
-
-                DOM.currentLogId.value = log.id;
-                DOM.dateFinal.value = log.date;
-                DOM.gameNumber.value = log.gameNumber || "";
-                DOM.matchDuration.value = log.matchDuration || "";
-                DOM.awayTeam.value = log.awayTeam;
-                DOM.homeTeam.value = log.homeTeam;
-                DOM.awayScore.value = log.awayScore;
-                DOM.homeScore.value = log.homeScore;
-                DOM.venue.value = log.venue;
-                DOM.wp.value = log.wp || "";
-                DOM.lp.value = log.lp || "";
-                DOM.sv.value = log.sv || "";
-                DOM.mvp.value = log.mvp || "";
-                DOM.seatInfo.value = log.seatInfo || "";
-                DOM.cheerFor.value = log.cheerFor;
-                DOM.notes.value = log.notes || "";
-                
-                currentRating = log.rating;
-                updateStarsUI(log.rating);
-
-                if (log.photo) {
-                    selectedPhotoBase64 = log.photo;
-                    DOM.previewContainer.classList.remove('hidden');
-                    DOM.uploadText.innerText = "已載入相片";
-                } else {
-                    selectedPhotoBase64 = null;
-                    DOM.previewContainer.classList.add('hidden');
-                }
-
-                DOM.ticketModal.classList.add('hidden');
-                currentViewingId = null;
-
-                window.scrollTo({ top: 120, behavior: 'smooth' });
-                showToast("已成功載入歷史數據回編輯面板！");
+            // 備份與還原
+            DOM.exportBtn.addEventListener('click', () => {
+                if (appLogs.length === 0) return Swal.fire('提醒', '目前沒有任何資料可以備份。', 'info');
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appLogs));
+                const dlAnchorElem = document.createElement('a');
+                dlAnchorElem.setAttribute("href", dataStr);
+                dlAnchorElem.setAttribute("download", `BaseNote_Backup_${new Date().toISOString().split('T')[0]}.json`);
+                dlAnchorElem.click();
             });
 
-            // Form Submit Processing
-            DOM.formLog.addEventListener('submit', async function(e) {
-                e.preventDefault();
-                const logId = DOM.currentLogId.value;
-                const payload = {
-                    league: DOM.formLeague.value,
-                    date: DOM.dateFinal.value,
-                    gameNumber: DOM.gameNumber.value.trim(),
-                    matchDuration: DOM.matchDuration.value.trim(),
-                    awayTeam: DOM.awayTeam.value.trim(),
-                    homeTeam: DOM.homeTeam.value.trim(),
-                    awayScore: Number(DOM.awayScore.value),
-                    homeScore: Number(DOM.homeScore.value),
-                    venue: DOM.venue.value,
-                    wp: DOM.wp.value.trim(),
-                    lp: DOM.lp.value.trim(),
-                    sv: DOM.sv.value.trim(),
-                    mvp: DOM.mvp.value.trim(),
-                    seatInfo: DOM.seatInfo.value.trim(),
-                    cheerFor: DOM.cheerFor.value,
-                    rating: currentRating,
-                    notes: DOM.notes.value.trim(),
-                    photo: selectedPhotoBase64
+            DOM.importFile.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    try {
+                        const importedData = JSON.parse(event.target.result);
+                        if (!Array.isArray(importedData)) throw new Error("無效的檔案格式");
+                        const tx = window.db.transaction("logs", "readwrite");
+                        const store = tx.objectStore("logs");
+                        importedData.forEach(item => store.put(item));
+                        tx.oncomplete = () => {
+                            Swal.fire('成功', '備份資料已成功匯入！', 'success');
+                            loadLogs();
+                        };
+                    } catch (err) { Swal.fire('錯誤', '匯入失敗，請確認檔案正確。', 'error'); }
                 };
-
-                if (logId) payload.id = Number(logId);
-
-                try {
-                    const savedId = await saveAttendance(payload);
-                    payload.id = savedId;
-                    if (logId) {
-                        const idx = appLogs.findIndex(l => l.id === Number(logId));
-                        if (idx !== -1) appLogs[idx] = payload;
-                    } else {
-                        appLogs.push(payload);
-                    }
-                    renderStadiumTable();
-                    renderLogs();
-                    resetForm();
-                    showToast(logId ? "修改記錄成功！" : "恭喜解鎖下一場全新的進場回憶！🎉");
-                } catch (e) {
-                    showToast("本地儲存發生未知異常", true);
-                }
+                reader.readAsText(file);
+                this.value = '';
             });
-
-            DOM.btnCancel.addEventListener('click', () => {
-                resetForm();
-                showToast("表單已成功清空");
-            });
-
-            // Backup Integration Binders
-            DOM.btnExport.addEventListener('click', exportBackup);
-            DOM.btnImportTrigger.addEventListener('click', () => DOM.btnImport.click());
-            DOM.btnImport.addEventListener('change', (e) => importBackup(e.target.files[0]));
-
-            DOM.filterStadium.addEventListener('change', function() {
-                stadiumFilterValue = this.value;
-                renderStadiumTable();
-                renderLogs();
-            });
-
-            DOM.filterLeague.addEventListener('change', () => {
-                populateFilterStadium();
-                renderLogs();
-            });
-
-            DOM.searchKeyword.addEventListener('input', renderLogs);
         }
 
-        // ==========================================
-        // 11. Initializer Entrypoint
-        // ==========================================
-        window.onload = async function() {
-            cacheDOM();
+        function updateStarsUI(val) {
+            document.querySelectorAll('#rating-stars button').forEach((btn, index) => {
+                if (index < val) {
+                    btn.classList.add('text-yellow-400');
+                    btn.classList.remove('text-slate-600');
+                } else {
+                    btn.classList.remove('text-yellow-400');
+                    btn.classList.add('text-slate-600');
+                }
+            });
+        }
+
+        function resetForm() {
+            DOM.formLog.reset();
+            DOM.currentLogId.value = "";
+            currentRating = 0;
+            currentViewingId = null;
+            updateStarsUI(0);
+            selectedPhotoBase64 = null;
+            DOM.previewContainer.classList.add('hidden');
+            DOM.uploadText.classList.remove('hidden');
+            DOM.photoFile.value = "";
             
-            const today = new Date();
-            const yyyy = today.getFullYear();
-            const mm = String(today.getMonth() + 1).padStart(2, '0');
-            const dd = String(today.getDate()).padStart(2, '0');
-            const formattedToday = `${yyyy}-${mm}-${dd}`;
+            DOM.awayTeamCustom.classList.add('hidden');
+            DOM.homeTeamCustom.classList.add('hidden');
+            DOM.awayTeamCustom.required = false;
+            DOM.homeTeamCustom.required = false;
+            
+            DOM.dateFinal.value = DOM.searchDate.value || new Date().toISOString().split('T')[0];
+            populateVenueDropdown(DOM.formLeague.value);
+            populateTeamDropdowns(DOM.formLeague.value);
 
-            DOM.searchDate.value = formattedToday;
-            DOM.dateFinal.value = formattedToday;
+            DOM.btnEditLog.classList.add('hidden');
+            DOM.btnDeleteLog.classList.add('hidden');
+            
+            document.querySelectorAll('.log-item-active').forEach(el => el.classList.remove('log-item-active', 'bg-emerald-900/40', 'border-emerald-500/50'));
+        }
 
-            populateVenueDropdown("CPBL");
-            populateFilterStadium();
-            updateSearchCard();
-            setupEventListeners();
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const logId = DOM.currentLogId.value;
+            const payload = {
+                id: logId ? logId : "LOG_" + Date.now(),
+                league: DOM.formLeague.value,
+                date: DOM.dateFinal.value,
+                gameNumber: DOM.gameNumber.value.trim(),
+                matchDuration: DOM.matchDuration.value.trim(),
+                awayTeam: DOM.awayTeam.value === "自行輸入" ? DOM.awayTeamCustom.value.trim() : DOM.awayTeam.value,
+                homeTeam: DOM.homeTeam.value === "自行輸入" ? DOM.homeTeamCustom.value.trim() : DOM.homeTeam.value,
+                awayScore: Number(DOM.awayScore.value),
+                homeScore: Number(DOM.homeScore.value),
+                venue: DOM.venue.value,
+                wp: DOM.wp.value.trim(),
+                lp: DOM.lp.value.trim(),
+                sv: DOM.sv.value.trim(),
+                mvp: DOM.mvp.value.trim(),
+                seatInfo: DOM.seatInfo.value.trim(),
+                cheerFor: DOM.cheerFor.value.trim(),
+                rating: currentRating,
+                notes: DOM.notes.value.trim(),
+                photo: selectedPhotoBase64
+            };
 
-            try {
-                await initDB();
-                appLogs = await getAllAttendances();
-                renderStadiumTable();
-                renderLogs();
-            } catch (err) {
-                console.error(err);
-                showToast("本機資料庫連線超時。私密模式可能阻擋了儲存功能。", true);
+            const tx = window.db.transaction("logs", "readwrite");
+            tx.objectStore("logs").put(payload);
+            tx.oncomplete = () => {
+                Swal.fire({
+                    title: '儲存成功！', text: '您的觀賽紀錄已保存。建議定期使用備份導出功能保護資料。', 
+                    icon: 'success', timer: 2000, showConfirmButton: false, background: '#1e293b', color: '#fff'
+                });
+                loadLogs();
+                resetForm();
+            };
+        }
+
+        function renderLogList() {
+            DOM.logList.innerHTML = '';
+            if (appLogs.length === 0) {
+                DOM.logList.innerHTML = '<div class="text-center text-slate-500 text-sm mt-10 p-5">尚未有任何觀賽紀錄<br>開始記錄您的第一場比賽吧！</div>';
+                return;
             }
-        };
+
+            appLogs.forEach(log => {
+                const isWin = log.homeScore > log.awayScore;
+                const isTie = log.homeScore === log.awayScore;
+                const homeColor = isWin ? 'text-emerald-400 font-bold' : (isTie ? 'text-slate-300' : 'text-slate-400');
+                const awayColor = !isWin && !isTie ? 'text-emerald-400 font-bold' : (isTie ? 'text-slate-300' : 'text-slate-400');
+                
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-lg border border-slate-700/50 bg-slate-800/40 cursor-pointer hover:bg-slate-700/60 transition-all ${log.id === currentViewingId ? 'log-item-active bg-emerald-900/40 border-emerald-500/50' : ''}`;
+                card.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-slate-400 bg-slate-900 px-2 py-0.5 rounded">${log.date}</span>
+                        <span class="text-[10px] font-bold text-slate-500 border border-slate-600 px-1.5 rounded">${log.league}</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-slate-900/50 rounded p-2">
+                        <div class="flex-1 text-center truncate ${awayColor}">${log.awayTeam}</div>
+                        <div class="px-3 font-bold text-lg text-white">${log.awayScore} - ${log.homeScore}</div>
+                        <div class="flex-1 text-center truncate ${homeColor}">${log.homeTeam}</div>
+                    </div>
+                    <div class="mt-2 text-[10px] text-slate-500 flex justify-between">
+                        <span><i class="fa-solid fa-location-dot mr-1"></i>${log.venue}</span>
+                        ${log.rating > 0 ? `<span class="text-yellow-500"><i class="fa-solid fa-star mr-1"></i>${log.rating}</span>` : ''}
+                    </div>
+                `;
+                
+                card.addEventListener('click', () => loadLogToForm(log.id));
+                DOM.logList.appendChild(card);
+            });
+        }
+
+        function loadLogToForm(id) {
+            const log = appLogs.find(l => l.id === id);
+            if (!log) return;
+
+            currentViewingId = id;
+            DOM.formLeague.value = log.league;
+            populateVenueDropdown(log.league);
+            populateTeamDropdowns(log.league);
+
+            DOM.currentLogId.value = log.id;
+            DOM.dateFinal.value = log.date;
+            DOM.gameNumber.value = log.gameNumber || "";
+            DOM.matchDuration.value = log.matchDuration || "";
+            
+            // 判斷球隊是否在清單中，不在則選擇"自行輸入"
+            const setTeamField = (teamVal, selectElem, customElem, leagueType) => {
+                const teams = leagueType === "CPBL" ? CPBL_TEAMS : NPB_TEAMS;
+                if (teams.includes(teamVal)) {
+                    selectElem.value = teamVal;
+                    customElem.classList.add('hidden');
+                    customElem.required = false;
+                } else {
+                    selectElem.value = "自行輸入";
+                    customElem.classList.remove('hidden');
+                    customElem.required = true;
+                    customElem.value = teamVal;
+                }
+            };
+
+            setTeamField(log.awayTeam, DOM.awayTeam, DOM.awayTeamCustom, log.league);
+            setTeamField(log.homeTeam, DOM.homeTeam, DOM.homeTeamCustom, log.league);
+            
+            DOM.awayScore.value = log.awayScore;
+            DOM.homeScore.value = log.homeScore;
+            DOM.venue.value = log.venue;
+            DOM.wp.value = log.wp || "";
+            DOM.lp.value = log.lp || "";
+            DOM.sv.value = log.sv || "";
+            DOM.mvp.value = log.mvp || "";
+            DOM.seatInfo.value = log.seatInfo || "";
+            DOM.cheerFor.value = log.cheerFor || "";
+            DOM.notes.value = log.notes || "";
+            
+            currentRating = log.rating || 0;
+            updateStarsUI(currentRating);
+
+            if (log.photo) {
+                selectedPhotoBase64 = log.photo;
+                DOM.photoPreview.src = selectedPhotoBase64;
+                DOM.previewContainer.classList.remove('hidden');
+                DOM.uploadText.classList.add('hidden');
+            } else {
+                selectedPhotoBase64 = null;
+                DOM.photoFile.value = "";
+                DOM.previewContainer.classList.add('hidden');
+                DOM.uploadText.classList.remove('hidden');
+            }
+
+            DOM.btnEditLog.classList.remove('hidden');
+            DOM.btnDeleteLog.classList.remove('hidden');
+            renderLogList();
+        }
+
+        function generateTicket(log) {
+            let starsHtml = '';
+            for(let i=0; i<5; i++) {
+                starsHtml += `<i class="fa-solid fa-star ${i < log.rating ? 'text-yellow-400' : 'text-slate-600'} text-sm"></i>`;
+            }
+
+            const imgHtml = log.photo ? `<div class="mt-4 rounded-lg overflow-hidden border border-slate-700 h-32"><img src="${log.photo}" class="w-full h-full object-cover"></div>` : '';
+            
+            const isHomeWin = log.homeScore > log.awayScore;
+            const isTie = log.homeScore === log.awayScore;
+
+            DOM.ticketContent.innerHTML = `
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <div class="text-[10px] text-emerald-400 font-bold uppercase tracking-widest">${log.league} BASEBALL TICKET</div>
+                        <div class="text-lg font-black text-white mt-1">${log.date.replace(/-/g, '/')}</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] text-slate-400">GAME NO.</div>
+                        <div class="text-sm font-bold text-white">${log.gameNumber || 'N/A'}</div>
+                    </div>
+                </div>
+                
+                <div class="ticket-divider"></div>
+                
+                <div class="flex justify-between items-center my-4">
+                    <div class="w-2/5 text-center">
+                        <div class="text-xs text-slate-400 mb-1">AWAY</div>
+                        <div class="text-lg font-black ${!isHomeWin && !isTie ? 'text-white' : 'text-slate-400'} truncate">${log.awayTeam}</div>
+                    </div>
+                    <div class="w-1/5 text-center">
+                        <div class="text-3xl font-black text-emerald-400">${log.awayScore} - ${log.homeScore}</div>
+                    </div>
+                    <div class="w-2/5 text-center">
+                        <div class="text-xs text-slate-400 mb-1">HOME</div>
+                        <div class="text-lg font-black ${isHomeWin ? 'text-white' : 'text-slate-400'} truncate">${log.homeTeam}</div>
+                    </div>
+                </div>
+                
+                <div class="ticket-divider"></div>
+                
+                <div class="grid grid-cols-2 gap-3 mb-2 text-xs">
+                    <div><span class="text-slate-500 block text-[9px] mb-0.5">VENUE</span><span class="text-slate-200 font-bold">${log.venue}</span></div>
+                    <div><span class="text-slate-500 block text-[9px] mb-0.5">SEAT</span><span class="text-slate-200">${log.seatInfo || '-'}</span></div>
+                    ${log.mvp ? `<div><span class="text-yellow-600 block text-[9px] mb-0.5">MVP</span><span class="text-yellow-400 font-bold">${log.mvp}</span></div>` : ''}
+                    <div><span class="text-slate-500 block text-[9px] mb-0.5">RATING</span><div class="flex gap-1">${starsHtml}</div></div>
+                </div>
+                ${imgHtml}
+            `;
+            
+            DOM.ticketModal.classList.remove('hidden');
+            DOM.ticketModal.classList.add('flex');
+        }
     </script>
 </body>
 </html>
