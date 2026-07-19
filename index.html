@@ -8,6 +8,9 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- 載入 SheetJS 用於匯出 Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    
     <style>
         body { font-family: 'Inter', 'Noto Sans TC', sans-serif; background-color: #0f172a; color: #f8fafc; }
         .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
@@ -26,10 +29,9 @@
         .ticket-card {
             background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
             border-radius: 16px;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255,255,255,0.1);
             position: relative;
             overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.1);
         }
         .ticket-card::before, .ticket-card::after {
             content: '';
@@ -37,10 +39,10 @@
             top: 50%;
             width: 30px;
             height: 30px;
-            background-color: rgba(0,0,0,0.8);
+            background-color: rgba(0,0,0,0.9);
             border-radius: 50%;
             transform: translateY(-50%);
-            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
         }
         .ticket-card::before { left: -15px; }
         .ticket-card::after { right: -15px; }
@@ -49,7 +51,6 @@
 </head>
 <body class="h-screen flex flex-col md:flex-row overflow-hidden selection:bg-emerald-500/30">
     
-    <!-- 左側邊欄：搜尋與列表 -->
     <aside class="w-full md:w-[350px] lg:w-[400px] flex flex-col glass-panel border-r border-slate-700/50 h-[40vh] md:h-screen flex-shrink-0 relative z-20">
         <!-- 頂部標題與控制列 -->
         <div class="p-5 border-b border-slate-700/50 bg-slate-900/50">
@@ -57,7 +58,6 @@
                 <i class="fa-solid fa-baseball text-emerald-400"></i> BaseNote
             </h1>
             
-            <!-- 搜尋區塊 (一鍵開啟官網賽程) -->
             <div class="space-y-3">
                 <div class="flex gap-2">
                     <input type="date" id="search-date" class="flex-1 bg-slate-800 border border-slate-600 rounded-lg p-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
@@ -74,29 +74,33 @@
                     </label>
                 </div>
 
-                <!-- 動態搜尋卡片 -->
-                <button id="btn-search-action" class="w-full text-left group">
-                    <div id="search-action-card" class="bg-rose-950/40 border border-rose-900/50 p-3 rounded-lg flex items-center justify-between transition-colors group-hover:bg-rose-900/60">
+                <!-- 動態官網搜尋卡片 -->
+                <button id="btn-search-action" class="w-full text-left group transition-all">
+                    <div id="search-action-card" class="bg-rose-950 border border-rose-900/50 p-3 rounded-lg flex items-center justify-between transition-colors group-hover:bg-rose-900">
                         <div>
-                            <div id="search-action-btn-text" class="text-sm font-bold text-white mb-0.5"><i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> 開啟官方賽程表</div>
-                            <div id="search-action-desc" class="text-[10px] text-slate-300">帶入日期並開啟網頁對照</div>
+                            <div id="search-action-btn-text" class="text-sm font-bold text-white mb-0.5"><i class="fa-solid fa-calendar-check mr-1"></i> 搜尋賽程</div>
+                            <div id="search-action-desc" class="text-[10px] text-slate-300">開啟官方賽程，並帶入填表日期</div>
                         </div>
-                        <i class="fa-solid fa-chevron-right text-slate-400 group-hover:text-white transition-colors"></i>
+                        <i class="fa-solid fa-arrow-right text-slate-400 group-hover:text-white transition-colors"></i>
                     </div>
                 </button>
             </div>
         </div>
 
-        <!-- 歷史紀錄列表 -->
         <div class="flex-1 overflow-y-auto p-3 space-y-2" id="log-list">
             <!-- JS 動態生成歷史紀錄卡片 -->
         </div>
 
         <!-- 底部備份工具 -->
-        <div class="p-3 border-t border-slate-700/50 bg-slate-900/80 flex gap-2 justify-center">
-            <button id="export-btn" class="flex-1 py-2 text-xs bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors"><i class="fa-solid fa-download mr-1"></i>備份導出</button>
-            <label class="flex-1 py-2 text-xs bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors text-center cursor-pointer">
-                <i class="fa-solid fa-upload mr-1"></i>匯入還原
+        <div class="grid grid-cols-3 gap-2 p-3 border-t border-slate-700/50 bg-slate-900/80">
+            <button id="export-btn" class="py-2 text-[10px] sm:text-xs text-slate-300 bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors flex flex-col items-center justify-center">
+                <i class="fa-solid fa-file-export mb-1 text-sm"></i>備份(JSON)
+            </button>
+            <button id="export-excel-btn" class="py-2 text-[10px] sm:text-xs bg-emerald-900/50 text-emerald-400 border border-emerald-800/50 hover:bg-emerald-800/60 rounded-lg transition-colors flex flex-col items-center justify-center">
+                <i class="fa-solid fa-file-excel mb-1 text-sm"></i>導出 Excel
+            </button>
+            <label class="py-2 text-[10px] sm:text-xs text-slate-300 bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors flex flex-col items-center justify-center cursor-pointer">
+                <i class="fa-solid fa-file-import mb-1 text-sm"></i>還原(JSON)
                 <input type="file" id="import-file" accept=".json" class="hidden">
             </label>
         </div>
@@ -116,7 +120,6 @@
                 <form id="form-log" class="space-y-5" autocomplete="off">
                     <input type="hidden" id="current-log-id">
                     
-                    <!-- 日期、場次、時長 -->
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                             <label class="block text-xs font-bold text-slate-400 mb-1">比賽日期*</label>
@@ -138,9 +141,7 @@
                             <label class="block text-xs font-bold text-slate-300 mb-2">客隊 (Away)*</label>
                             <div class="flex gap-2 items-start">
                                 <div class="flex-1 flex flex-col gap-2">
-                                    <select id="away-team" required class="w-full bg-slate-950 border border-slate-700 rounded-md p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none">
-                                        <!-- JS Populate -->
-                                    </select>
+                                    <select id="away-team" required class="w-full bg-slate-950 border border-slate-700 rounded-md p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none"></select>
                                     <input type="text" id="away-team-custom" placeholder="輸入客隊名" class="hidden w-full bg-slate-950 border border-slate-700 rounded-md p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none">
                                 </div>
                                 <input type="number" id="away-score" placeholder="得分" required min="0" class="w-16 h-[38px] bg-slate-950 border border-slate-700 rounded-md p-2 text-center text-lg font-bold focus:ring-1 focus:ring-emerald-500 outline-none">
@@ -151,9 +152,7 @@
                             <label class="block text-xs font-bold text-slate-300 mb-2">主隊 (Home)*</label>
                             <div class="flex gap-2 items-start">
                                 <div class="flex-1 flex flex-col gap-2">
-                                    <select id="home-team" required class="w-full bg-slate-950 border border-slate-700 rounded-md p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none">
-                                        <!-- JS Populate -->
-                                    </select>
+                                    <select id="home-team" required class="w-full bg-slate-950 border border-slate-700 rounded-md p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none"></select>
                                     <input type="text" id="home-team-custom" placeholder="輸入主隊名" class="hidden w-full bg-slate-950 border border-slate-700 rounded-md p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none">
                                 </div>
                                 <input type="number" id="home-score" placeholder="得分" required min="0" class="w-16 h-[38px] bg-slate-950 border border-slate-700 rounded-md p-2 text-center text-lg font-bold focus:ring-1 focus:ring-emerald-500 outline-none">
@@ -164,7 +163,10 @@
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                         <div class="col-span-2 sm:col-span-1">
                             <label class="block text-xs font-bold text-slate-400 mb-1">球場*</label>
-                            <select id="venue" required class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none"></select>
+                            <div class="flex flex-col gap-2">
+                                <select id="venue" required class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none"></select>
+                                <input type="text" id="venue-custom" placeholder="輸入球場名稱" class="hidden w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-sm focus:ring-1 focus:ring-emerald-500 outline-none">
+                            </div>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-400 mb-1 text-red-400">勝投 (WP)</label>
@@ -228,7 +230,7 @@
                         <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-lg shadow-lg shadow-emerald-900/50 transition-all"><i class="fa-solid fa-check mr-2"></i>儲存紀錄</button>
                         <button type="button" id="btn-clear-log" class="px-4 bg-slate-700 hover:bg-slate-600 text-white font-bold py-2.5 rounded-lg transition-all"><i class="fa-solid fa-eraser"></i></button>
                         
-                        <!-- 編輯模式才顯示的按鈕 -->
+                        <!-- 編輯模式顯示 -->
                         <button type="button" id="btn-edit-log" class="hidden flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg shadow-lg shadow-blue-900/50 transition-all"><i class="fa-solid fa-ticket mr-2"></i>產生實體票券</button>
                         <button type="button" id="btn-delete-log" class="hidden px-4 bg-red-900 hover:bg-red-800 text-white font-bold py-2.5 rounded-lg transition-all"><i class="fa-solid fa-trash"></i></button>
                     </div>
@@ -247,32 +249,26 @@
     </div>
 
     <script>
-        // 常數設定 (球隊、球場)
         const CPBL_TEAMS = ["統一7-ELEVEn獅", "中信兄弟", "樂天桃猿", "台鋼雄鷹", "味全龍", "富邦悍將"];
         const NPB_TEAMS = ["巨人", "ヤクルト", "中日", "阪神", "広島", "DeNA", "日本ハム", "楽天", "西武", "ロッテ", "オリックス", "ソフトバンク"];
-        
         const CPBL_STADIUM_LIST = ["台北大巨蛋", "天母棒球場", "新莊棒球場", "樂天桃園棒球場", "洲際棒球場", "台南棒球場", "澄清湖棒球場", "嘉義市棒球場", "花蓮棒球場", "台東棒球場", "斗六棒球場"];
         const NPB_STADIUM_LIST = ["東京ドーム", "明治神宮野球場", "横浜スタジアム", "阪神甲子園球場", "MAZDA Zoom-Zoom スタジアム広島", "バンテリンドーム ナゴヤ", "エスコンフィールド HOKKAIDO", "楽天モバイルパーク宮城", "ベルーナドーム", "ZOZOマリンスタジアム", "京セラドーム大阪", "みずほPayPayドーム福岡"];
 
-        // 核心變數
         const DOM = {};
         let appLogs = [];
         let currentRating = 0;
         let selectedPhotoBase64 = null;
         let currentViewingId = null;
 
-        // 系統初始化
-        window.onload = async function() {
+        window.onload = function() {
             cacheDOM();
             setupIndexedDB();
             
-            // 初始日期設定
             const today = new Date();
             const formattedToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
             DOM.searchDate.value = formattedToday;
             DOM.dateFinal.value = formattedToday;
 
-            // 初始化選單與 UI
             populateTeamDropdowns("CPBL");
             populateVenueDropdown("CPBL");
             updateSearchCard();
@@ -285,14 +281,13 @@
                 'search-action-card', 'search-action-desc', 'search-action-btn-text',
                 'log-list', 'form-league', 'game-number', 'match-duration',
                 'away-team', 'away-team-custom', 'away-score', 'home-team', 'home-team-custom', 'home-score',
-                'venue', 'wp', 'lp', 'sv', 'mvp', 'seat-info', 'cheer-for', 'notes',
+                'venue', 'venue-custom', 'wp', 'lp', 'sv', 'mvp', 'seat-info', 'cheer-for', 'notes',
                 'photo-file', 'upload-text', 'preview-container', 'btn-remove-photo', 'photo-preview',
                 'form-log', 'btn-clear-log', 'btn-edit-log', 'btn-delete-log', 'current-log-id',
-                'export-btn', 'import-btn', 'import-file',
+                'export-btn', 'export-excel-btn', 'import-file',
                 'ticket-modal', 'close-ticket', 'ticket-content'
             ];
             ids.forEach(id => {
-                // 將 kebab-case 轉換為 camelCase
                 const camelCase = id.replace(/-([a-z])/g, g => g[1].toUpperCase());
                 DOM[camelCase] = document.getElementById(id);
             });
@@ -302,9 +297,7 @@
             const request = indexedDB.open("BaseNoteDB", 1);
             request.onupgradeneeded = (e) => {
                 const db = e.target.result;
-                if (!db.objectStoreNames.contains("logs")) {
-                    db.createObjectStore("logs", { keyPath: "id" });
-                }
+                if (!db.objectStoreNames.contains("logs")) db.createObjectStore("logs", { keyPath: "id" });
             };
             request.onsuccess = (e) => {
                 window.db = e.target.result;
@@ -314,8 +307,7 @@
 
         function loadLogs() {
             const tx = window.db.transaction("logs", "readonly");
-            const store = tx.objectStore("logs");
-            const req = store.getAll();
+            const req = tx.objectStore("logs").getAll();
             req.onsuccess = () => {
                 appLogs = req.result.sort((a, b) => new Date(b.date) - new Date(a.date));
                 renderLogList();
@@ -330,22 +322,23 @@
             
             DOM.awayTeam.innerHTML = optionsHTML;
             DOM.homeTeam.innerHTML = optionsHTML;
-            
             DOM.awayTeamCustom.classList.add('hidden');
-            DOM.awayTeamCustom.required = false;
             DOM.homeTeamCustom.classList.add('hidden');
+            DOM.awayTeamCustom.required = false;
             DOM.homeTeamCustom.required = false;
+            DOM.awayTeamCustom.value = '';
+            DOM.homeTeamCustom.value = '';
         }
 
         function populateVenueDropdown(league) {
-            DOM.venue.innerHTML = '<option value="">選擇場地...</option>';
             const list = league === "CPBL" ? CPBL_STADIUM_LIST : NPB_STADIUM_LIST;
-            list.forEach(stadium => {
-                const opt = document.createElement('option');
-                opt.value = stadium;
-                opt.textContent = stadium;
-                DOM.venue.appendChild(opt);
-            });
+            DOM.venue.innerHTML = '<option value="">選擇場地...</option>' + 
+                                  list.map(v => `<option value="${v}">${v}</option>`).join('') +
+                                  `<option value="自行輸入">(自行輸入)</option>`;
+            
+            DOM.venueCustom.classList.add('hidden');
+            DOM.venueCustom.required = false;
+            DOM.venueCustom.value = '';
         }
 
         function updateSearchCard() {
@@ -356,82 +349,43 @@
             const [yyyy, mm] = dateStr.split('-');
             
             if (league === "CPBL") {
-                DOM.searchActionCard.className = "bg-rose-950/40 border border-rose-900/50 p-3 rounded-lg flex items-center justify-between transition-colors group-hover:bg-rose-900/60";
-                DOM.searchActionBtnText.innerHTML = `<i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> 搜尋 ${yyyy} 年 ${mm} 月賽程`;
-                DOM.searchActionDesc.textContent = "開啟 CPBL 官方當月賽程表";
+                DOM.searchActionCard.className = "bg-rose-950 border border-rose-900/50 p-3 rounded-lg flex items-center justify-between transition-colors group-hover:bg-rose-900";
+                DOM.searchActionBtnText.innerHTML = `<i class="fa-solid fa-file-pdf mr-1"></i> 中職 ${yyyy} 年 ${mm} 月賽程`;
+                DOM.searchActionDesc.textContent = "開啟 CPBL 官方賽程表 PDF (並帶入表單)";
             } else {
-                DOM.searchActionCard.className = "bg-blue-950/40 border border-blue-900/50 p-3 rounded-lg flex items-center justify-between transition-colors group-hover:bg-blue-900/60";
-                DOM.searchActionBtnText.innerHTML = `<i class="fa-solid fa-arrow-up-right-from-square mr-1"></i> 搜尋 ${yyyy} 年 ${mm} 月賽程`;
-                DOM.searchActionDesc.textContent = "開啟 NPB 官網詳細日程頁面";
+                DOM.searchActionCard.className = "bg-blue-950 border border-blue-900/50 p-3 rounded-lg flex items-center justify-between transition-colors group-hover:bg-blue-900";
+                DOM.searchActionBtnText.innerHTML = `<i class="fa-solid fa-globe mr-1"></i> 日職 ${yyyy} 年 ${mm} 月賽程`;
+                DOM.searchActionDesc.textContent = "開啟 NPB 官方詳細日程 (並帶入表單)";
             }
         }
 
-        function compressImage(file) {
-            return new Promise((resolve) => {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    const img = new Image();
-                    img.onload = () => {
-                        const canvas = document.createElement('canvas');
-                        let width = img.width;
-                        let height = img.height;
-                        
-                        // 最大寬度 800px
-                        const MAX_WIDTH = 800;
-                        if (width > MAX_WIDTH) {
-                            height = Math.round((height * MAX_WIDTH) / width);
-                            width = MAX_WIDTH;
-                        }
-                        
-                        canvas.width = width;
-                        canvas.height = height;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, width, height);
-                        
-                        // 轉出壓縮後的 JPEG
-                        resolve(canvas.toDataURL('image/jpeg', 0.7));
-                    };
-                    img.src = e.target.result;
-                };
-                reader.readAsDataURL(file);
-            });
-        }
-
         function setupEventListeners() {
-            // 搜尋列事件
             DOM.searchDate.addEventListener('change', updateSearchCard);
             DOM.searchLeagueCpbl.addEventListener('change', updateSearchCard);
             DOM.searchLeagueNpb.addEventListener('change', updateSearchCard);
 
-            // 執行官網搜尋
             DOM.btnSearchAction.addEventListener('click', () => {
                 const dateStr = DOM.searchDate.value;
                 if (!dateStr) return;
                 
-                // 自動帶入表單日期
-                DOM.dateFinal.value = dateStr;
+                DOM.dateFinal.value = dateStr; 
                 
                 const league = document.querySelector('input[name="search-league"]:checked').value;
                 const [yyyy, mm] = dateStr.split('-');
                 
-                let targetUrl = "";
-                if (league === "CPBL") {
-                    targetUrl = `https://www.cpbl.com.tw/files/GameDets/${yyyy}/A/CPBL一軍例行賽_${yyyy}${mm}.pdf`;
-                } else {
-                    targetUrl = `https://npb.jp/games/${yyyy}/schedule_${mm}_detail.html`;
-                }
+                let targetUrl = league === "CPBL" 
+                    ? `https://www.cpbl.com.tw/files/GameDets/${yyyy}/A/CPBL一軍例行賽_${yyyy}${mm}.pdf`
+                    : `https://npb.jp/games/${yyyy}/schedule_${mm}_detail.html`;
                 
                 window.open(targetUrl, '_blank');
             });
 
-            // 表單聯賽切換
             DOM.formLeague.addEventListener('change', function() {
                 populateVenueDropdown(this.value);
                 populateTeamDropdowns(this.value);
             });
 
-            // 隊伍選單 "自行輸入" 邏輯
-            const handleTeamSelectChange = (selectElem, customInputElem) => {
+            const handleSelectCustom = (selectElem, customInputElem) => {
                 if (selectElem.value === "自行輸入") {
                     customInputElem.classList.remove('hidden');
                     customInputElem.required = true;
@@ -441,22 +395,21 @@
                     customInputElem.value = '';
                 }
             };
-            DOM.awayTeam.addEventListener('change', () => handleTeamSelectChange(DOM.awayTeam, DOM.awayTeamCustom));
-            DOM.homeTeam.addEventListener('change', () => handleTeamSelectChange(DOM.homeTeam, DOM.homeTeamCustom));
+            
+            DOM.awayTeam.addEventListener('change', () => handleSelectCustom(DOM.awayTeam, DOM.awayTeamCustom));
+            DOM.homeTeam.addEventListener('change', () => handleSelectCustom(DOM.homeTeam, DOM.homeTeamCustom));
+            DOM.venue.addEventListener('change', () => handleSelectCustom(DOM.venue, DOM.venueCustom));
 
-            // 星星評分
             document.querySelectorAll('#rating-stars button').forEach(btn => {
-                btn.addEventListener('click', function(e) {
+                btn.addEventListener('click', function() {
                     currentRating = parseInt(this.dataset.val);
                     updateStarsUI(currentRating);
                 });
             });
 
-            // 圖片上傳
-            DOM.photoFile.addEventListener('change', async function(e) {
+            DOM.photoFile.addEventListener('change', async (e) => {
                 if (e.target.files && e.target.files[0]) {
-                    const file = e.target.files[0];
-                    selectedPhotoBase64 = await compressImage(file);
+                    selectedPhotoBase64 = await compressImage(e.target.files[0]);
                     DOM.photoPreview.src = selectedPhotoBase64;
                     DOM.previewContainer.classList.remove('hidden');
                     DOM.uploadText.classList.add('hidden');
@@ -464,27 +417,21 @@
             });
 
             DOM.btnRemovePhoto.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                selectedPhotoBase64 = null;
-                DOM.photoFile.value = "";
-                DOM.previewContainer.classList.add('hidden');
-                DOM.uploadText.classList.remove('hidden');
+                e.preventDefault(); e.stopPropagation();
+                selectedPhotoBase64 = null; DOM.photoFile.value = "";
+                DOM.previewContainer.classList.add('hidden'); DOM.uploadText.classList.remove('hidden');
             });
 
-            // 表單提交與清除
             DOM.formLog.addEventListener('submit', handleFormSubmit);
             DOM.btnClearLog.addEventListener('click', resetForm);
             
-            // 刪除與票券按鈕
             DOM.btnDeleteLog.addEventListener('click', () => {
                 if (!currentViewingId) return;
                 Swal.fire({
-                    title: '確定要刪除此紀錄嗎？', text: "刪除後無法恢復！", icon: 'warning',
-                    showCancelButton: true, confirmButtonColor: '#ef4444', cancelButtonColor: '#475569',
-                    confirmButtonText: '是的，刪除', cancelButtonText: '取消', background: '#1e293b', color: '#fff'
-                }).then((result) => {
-                    if (result.isConfirmed) {
+                    title: '確定刪除此紀錄？', icon: 'warning', showCancelButton: true,
+                    confirmButtonColor: '#ef4444', cancelButtonColor: '#475569', confirmButtonText: '刪除', background: '#1e293b', color: '#fff'
+                }).then((r) => {
+                    if (r.isConfirmed) {
                         const tx = window.db.transaction("logs", "readwrite");
                         tx.objectStore("logs").delete(currentViewingId);
                         tx.oncomplete = () => { loadLogs(); resetForm(); };
@@ -493,87 +440,112 @@
             });
 
             DOM.btnEditLog.addEventListener('click', () => {
-                if (!currentViewingId) return;
                 const log = appLogs.find(l => l.id === currentViewingId);
                 if (log) generateTicket(log);
             });
             DOM.closeTicket.addEventListener('click', () => DOM.ticketModal.classList.add('hidden'));
 
-            // 備份與還原
+            // JSON 備份
             DOM.exportBtn.addEventListener('click', () => {
-                if (appLogs.length === 0) return Swal.fire('提醒', '目前沒有任何資料可以備份。', 'info');
+                if (appLogs.length === 0) return Swal.fire('提醒', '目前沒有資料可備份', 'info');
                 const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appLogs));
-                const dlAnchorElem = document.createElement('a');
-                dlAnchorElem.setAttribute("href", dataStr);
-                dlAnchorElem.setAttribute("download", `BaseNote_Backup_${new Date().toISOString().split('T')[0]}.json`);
-                dlAnchorElem.click();
+                const a = document.createElement('a'); a.href = dataStr; a.download = `BaseNote_Backup_${new Date().toISOString().split('T')[0]}.json`; a.click();
+            });
+
+            // Excel 導出
+            DOM.exportExcelBtn.addEventListener('click', () => {
+                if (appLogs.length === 0) return Swal.fire('提醒', '目前沒有資料可匯出', 'info');
+                if (typeof XLSX === 'undefined') return Swal.fire('錯誤', 'Excel 匯出引擎尚未載入完成，請檢查網路連線。', 'error');
+
+                const excelData = appLogs.map(log => ({
+                    "聯盟": log.league,
+                    "比賽日期": log.date,
+                    "場次": log.gameNumber || "",
+                    "比賽時長": log.matchDuration || "",
+                    "客隊": log.awayTeam,
+                    "客隊得分": log.awayScore,
+                    "主隊得分": log.homeScore,
+                    "主隊": log.homeTeam,
+                    "球場": log.venue,
+                    "勝投": log.wp || "",
+                    "敗投": log.lp || "",
+                    "救援": log.sv || "",
+                    "MVP": log.mvp || "",
+                    "座位區域": log.seatInfo || "",
+                    "應援球隊": log.cheerFor || "",
+                    "評價星等": log.rating,
+                    "觀賽筆記": log.notes || ""
+                }));
+
+                const ws = XLSX.utils.json_to_sheet(excelData);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "BaseNote 觀賽紀錄");
+                XLSX.writeFile(wb, `BaseNote_Records_${new Date().toISOString().split('T')[0]}.xlsx`);
             });
 
             DOM.importFile.addEventListener('change', function(e) {
                 const file = e.target.files[0];
                 if (!file) return;
                 const reader = new FileReader();
-                reader.onload = function(event) {
+                reader.onload = (event) => {
                     try {
-                        const importedData = JSON.parse(event.target.result);
-                        if (!Array.isArray(importedData)) throw new Error("無效的檔案格式");
+                        const data = JSON.parse(event.target.result);
+                        if (!Array.isArray(data)) throw new Error();
                         const tx = window.db.transaction("logs", "readwrite");
-                        const store = tx.objectStore("logs");
-                        importedData.forEach(item => store.put(item));
-                        tx.oncomplete = () => {
-                            Swal.fire('成功', '備份資料已成功匯入！', 'success');
-                            loadLogs();
-                        };
-                    } catch (err) { Swal.fire('錯誤', '匯入失敗，請確認檔案正確。', 'error'); }
+                        data.forEach(item => tx.objectStore("logs").put(item));
+                        tx.oncomplete = () => { Swal.fire('成功', '備份匯入完成！', 'success'); loadLogs(); };
+                    } catch { Swal.fire('錯誤', '檔案格式錯誤', 'error'); }
                 };
-                reader.readAsText(file);
-                this.value = '';
+                reader.readAsText(file); this.value = '';
+            });
+        }
+
+        function compressImage(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        let {width, height} = img;
+                        if (width > 800) { height = Math.round((height * 800) / width); width = 800; }
+                        canvas.width = width; canvas.height = height;
+                        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL('image/jpeg', 0.7));
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
             });
         }
 
         function updateStarsUI(val) {
-            document.querySelectorAll('#rating-stars button').forEach((btn, index) => {
-                if (index < val) {
-                    btn.classList.add('text-yellow-400');
-                    btn.classList.remove('text-slate-600');
-                } else {
-                    btn.classList.remove('text-yellow-400');
-                    btn.classList.add('text-slate-600');
-                }
+            document.querySelectorAll('#rating-stars button').forEach((btn, i) => {
+                btn.className = i < val ? "text-yellow-400 transition-colors" : "text-slate-600 transition-colors";
             });
         }
 
         function resetForm() {
-            DOM.formLog.reset();
-            DOM.currentLogId.value = "";
-            currentRating = 0;
-            currentViewingId = null;
-            updateStarsUI(0);
-            selectedPhotoBase64 = null;
-            DOM.previewContainer.classList.add('hidden');
-            DOM.uploadText.classList.remove('hidden');
-            DOM.photoFile.value = "";
+            DOM.formLog.reset(); DOM.currentLogId.value = ""; currentViewingId = null;
+            updateStarsUI(currentRating = 0);
+            selectedPhotoBase64 = null; DOM.photoFile.value = "";
+            DOM.previewContainer.classList.add('hidden'); DOM.uploadText.classList.remove('hidden');
             
-            DOM.awayTeamCustom.classList.add('hidden');
-            DOM.homeTeamCustom.classList.add('hidden');
-            DOM.awayTeamCustom.required = false;
-            DOM.homeTeamCustom.required = false;
+            DOM.awayTeamCustom.classList.add('hidden'); DOM.awayTeamCustom.required = false;
+            DOM.homeTeamCustom.classList.add('hidden'); DOM.homeTeamCustom.required = false;
+            DOM.venueCustom.classList.add('hidden'); DOM.venueCustom.required = false;
             
             DOM.dateFinal.value = DOM.searchDate.value || new Date().toISOString().split('T')[0];
-            populateVenueDropdown(DOM.formLeague.value);
-            populateTeamDropdowns(DOM.formLeague.value);
+            populateVenueDropdown(DOM.formLeague.value); populateTeamDropdowns(DOM.formLeague.value);
 
-            DOM.btnEditLog.classList.add('hidden');
-            DOM.btnDeleteLog.classList.add('hidden');
-            
+            DOM.btnEditLog.classList.add('hidden'); DOM.btnDeleteLog.classList.add('hidden');
             document.querySelectorAll('.log-item-active').forEach(el => el.classList.remove('log-item-active', 'bg-emerald-900/40', 'border-emerald-500/50'));
         }
 
         function handleFormSubmit(e) {
             e.preventDefault();
-            const logId = DOM.currentLogId.value;
             const payload = {
-                id: logId ? logId : "LOG_" + Date.now(),
+                id: DOM.currentLogId.value || "LOG_" + Date.now(),
                 league: DOM.formLeague.value,
                 date: DOM.dateFinal.value,
                 gameNumber: DOM.gameNumber.value.trim(),
@@ -582,181 +554,94 @@
                 homeTeam: DOM.homeTeam.value === "自行輸入" ? DOM.homeTeamCustom.value.trim() : DOM.homeTeam.value,
                 awayScore: Number(DOM.awayScore.value),
                 homeScore: Number(DOM.homeScore.value),
-                venue: DOM.venue.value,
-                wp: DOM.wp.value.trim(),
-                lp: DOM.lp.value.trim(),
-                sv: DOM.sv.value.trim(),
-                mvp: DOM.mvp.value.trim(),
-                seatInfo: DOM.seatInfo.value.trim(),
-                cheerFor: DOM.cheerFor.value.trim(),
-                rating: currentRating,
-                notes: DOM.notes.value.trim(),
-                photo: selectedPhotoBase64
+                venue: DOM.venue.value === "自行輸入" ? DOM.venueCustom.value.trim() : DOM.venue.value,
+                wp: DOM.wp.value.trim(), lp: DOM.lp.value.trim(), sv: DOM.sv.value.trim(), mvp: DOM.mvp.value.trim(),
+                seatInfo: DOM.seatInfo.value.trim(), cheerFor: DOM.cheerFor.value.trim(),
+                rating: currentRating, notes: DOM.notes.value.trim(), photo: selectedPhotoBase64
             };
 
             const tx = window.db.transaction("logs", "readwrite");
             tx.objectStore("logs").put(payload);
-            tx.oncomplete = () => {
-                Swal.fire({
-                    title: '儲存成功！', text: '您的觀賽紀錄已保存。建議定期使用備份導出功能保護資料。', 
-                    icon: 'success', timer: 2000, showConfirmButton: false, background: '#1e293b', color: '#fff'
-                });
-                loadLogs();
-                resetForm();
-            };
+            tx.oncomplete = () => { Swal.fire({ title: '儲存成功', icon: 'success', timer: 1500, showConfirmButton: false, background: '#1e293b', color: '#fff'}); loadLogs(); resetForm(); };
         }
 
         function renderLogList() {
-            DOM.logList.innerHTML = '';
-            if (appLogs.length === 0) {
-                DOM.logList.innerHTML = '<div class="text-center text-slate-500 text-sm mt-10 p-5">尚未有任何觀賽紀錄<br>開始記錄您的第一場比賽吧！</div>';
-                return;
-            }
-
+            DOM.logList.innerHTML = appLogs.length ? '' : '<div class="text-center text-slate-500 text-sm mt-10 p-5">尚未有紀錄</div>';
             appLogs.forEach(log => {
-                const isWin = log.homeScore > log.awayScore;
-                const isTie = log.homeScore === log.awayScore;
-                const homeColor = isWin ? 'text-emerald-400 font-bold' : (isTie ? 'text-slate-300' : 'text-slate-400');
-                const awayColor = !isWin && !isTie ? 'text-emerald-400 font-bold' : (isTie ? 'text-slate-300' : 'text-slate-400');
+                const isWin = log.homeScore > log.awayScore; const isTie = log.homeScore === log.awayScore;
+                const hCol = isWin ? 'text-emerald-400 font-bold' : (isTie ? 'text-slate-300' : 'text-slate-400');
+                const aCol = !isWin && !isTie ? 'text-emerald-400 font-bold' : (isTie ? 'text-slate-300' : 'text-slate-400');
                 
                 const card = document.createElement('div');
-                card.className = `p-3 rounded-lg border border-slate-700/50 bg-slate-800/40 cursor-pointer hover:bg-slate-700/60 transition-all ${log.id === currentViewingId ? 'log-item-active bg-emerald-900/40 border-emerald-500/50' : ''}`;
+                card.className = `p-3 rounded-lg border border-slate-700/50 bg-slate-800/40 cursor-pointer hover:bg-slate-700/60 ${log.id === currentViewingId ? 'log-item-active bg-emerald-900/40 border-emerald-500/50' : ''}`;
                 card.innerHTML = `
-                    <div class="flex justify-between items-center mb-2">
-                        <span class="text-xs font-bold text-slate-400 bg-slate-900 px-2 py-0.5 rounded">${log.date}</span>
-                        <span class="text-[10px] font-bold text-slate-500 border border-slate-600 px-1.5 rounded">${log.league}</span>
-                    </div>
+                    <div class="flex justify-between items-center mb-2"><span class="text-xs font-bold text-slate-400 bg-slate-900 px-2 rounded">${log.date}</span><span class="text-[10px] font-bold text-slate-500 border border-slate-600 px-1.5 rounded">${log.league}</span></div>
                     <div class="flex justify-between items-center bg-slate-900/50 rounded p-2">
-                        <div class="flex-1 text-center truncate ${awayColor}">${log.awayTeam}</div>
-                        <div class="px-3 font-bold text-lg text-white">${log.awayScore} - ${log.homeScore}</div>
-                        <div class="flex-1 text-center truncate ${homeColor}">${log.homeTeam}</div>
+                        <div class="flex-1 text-center truncate ${aCol}">${log.awayTeam}</div>
+                        <div class="px-3 font-bold text-white">${log.awayScore} - ${log.homeScore}</div>
+                        <div class="flex-1 text-center truncate ${hCol}">${log.homeTeam}</div>
                     </div>
-                    <div class="mt-2 text-[10px] text-slate-500 flex justify-between">
-                        <span><i class="fa-solid fa-location-dot mr-1"></i>${log.venue}</span>
-                        ${log.rating > 0 ? `<span class="text-yellow-500"><i class="fa-solid fa-star mr-1"></i>${log.rating}</span>` : ''}
-                    </div>
-                `;
-                
+                    <div class="mt-2 text-[10px] text-slate-500 flex justify-between"><span><i class="fa-solid fa-location-dot mr-1"></i>${log.venue}</span>${log.rating ? `<span class="text-yellow-500"><i class="fa-solid fa-star mr-1"></i>${log.rating}</span>` : ''}</div>`;
                 card.addEventListener('click', () => loadLogToForm(log.id));
                 DOM.logList.appendChild(card);
             });
         }
 
         function loadLogToForm(id) {
-            const log = appLogs.find(l => l.id === id);
-            if (!log) return;
+            const log = appLogs.find(l => l.id === id); if (!log) return;
+            currentViewingId = id; DOM.formLeague.value = log.league;
+            populateVenueDropdown(log.league); populateTeamDropdowns(log.league);
 
-            currentViewingId = id;
-            DOM.formLeague.value = log.league;
-            populateVenueDropdown(log.league);
-            populateTeamDropdowns(log.league);
-
-            DOM.currentLogId.value = log.id;
-            DOM.dateFinal.value = log.date;
-            DOM.gameNumber.value = log.gameNumber || "";
-            DOM.matchDuration.value = log.matchDuration || "";
-            
-            // 判斷球隊是否在清單中，不在則選擇"自行輸入"
-            const setTeamField = (teamVal, selectElem, customElem, leagueType) => {
-                const teams = leagueType === "CPBL" ? CPBL_TEAMS : NPB_TEAMS;
-                if (teams.includes(teamVal)) {
-                    selectElem.value = teamVal;
-                    customElem.classList.add('hidden');
-                    customElem.required = false;
-                } else {
-                    selectElem.value = "自行輸入";
-                    customElem.classList.remove('hidden');
-                    customElem.required = true;
-                    customElem.value = teamVal;
-                }
+            const setField = (val, sElem, cElem, stdList) => {
+                if (stdList.includes(val)) { sElem.value = val; cElem.classList.add('hidden'); cElem.required = false; }
+                else { sElem.value = "自行輸入"; cElem.classList.remove('hidden'); cElem.required = true; cElem.value = val; }
             };
 
-            setTeamField(log.awayTeam, DOM.awayTeam, DOM.awayTeamCustom, log.league);
-            setTeamField(log.homeTeam, DOM.homeTeam, DOM.homeTeamCustom, log.league);
+            const tList = log.league === "CPBL" ? CPBL_TEAMS : NPB_TEAMS;
+            const vList = log.league === "CPBL" ? CPBL_STADIUM_LIST : NPB_STADIUM_LIST;
             
-            DOM.awayScore.value = log.awayScore;
-            DOM.homeScore.value = log.homeScore;
-            DOM.venue.value = log.venue;
-            DOM.wp.value = log.wp || "";
-            DOM.lp.value = log.lp || "";
-            DOM.sv.value = log.sv || "";
-            DOM.mvp.value = log.mvp || "";
-            DOM.seatInfo.value = log.seatInfo || "";
-            DOM.cheerFor.value = log.cheerFor || "";
-            DOM.notes.value = log.notes || "";
+            setField(log.awayTeam, DOM.awayTeam, DOM.awayTeamCustom, tList);
+            setField(log.homeTeam, DOM.homeTeam, DOM.homeTeamCustom, tList);
+            setField(log.venue, DOM.venue, DOM.venueCustom, vList);
+
+            DOM.currentLogId.value = log.id; DOM.dateFinal.value = log.date;
+            DOM.gameNumber.value = log.gameNumber || ""; DOM.matchDuration.value = log.matchDuration || "";
+            DOM.awayScore.value = log.awayScore; DOM.homeScore.value = log.homeScore;
+            DOM.wp.value = log.wp || ""; DOM.lp.value = log.lp || ""; DOM.sv.value = log.sv || ""; DOM.mvp.value = log.mvp || "";
+            DOM.seatInfo.value = log.seatInfo || ""; DOM.cheerFor.value = log.cheerFor || ""; DOM.notes.value = log.notes || "";
             
-            currentRating = log.rating || 0;
-            updateStarsUI(currentRating);
+            updateStarsUI(currentRating = log.rating || 0);
+            if (log.photo) { selectedPhotoBase64 = log.photo; DOM.photoPreview.src = log.photo; DOM.previewContainer.classList.remove('hidden'); DOM.uploadText.classList.add('hidden'); }
+            else { selectedPhotoBase64 = null; DOM.photoFile.value = ""; DOM.previewContainer.classList.add('hidden'); DOM.uploadText.classList.remove('hidden'); }
 
-            if (log.photo) {
-                selectedPhotoBase64 = log.photo;
-                DOM.photoPreview.src = selectedPhotoBase64;
-                DOM.previewContainer.classList.remove('hidden');
-                DOM.uploadText.classList.add('hidden');
-            } else {
-                selectedPhotoBase64 = null;
-                DOM.photoFile.value = "";
-                DOM.previewContainer.classList.add('hidden');
-                DOM.uploadText.classList.remove('hidden');
-            }
-
-            DOM.btnEditLog.classList.remove('hidden');
-            DOM.btnDeleteLog.classList.remove('hidden');
-            renderLogList();
+            DOM.btnEditLog.classList.remove('hidden'); DOM.btnDeleteLog.classList.remove('hidden'); renderLogList();
         }
 
         function generateTicket(log) {
-            let starsHtml = '';
-            for(let i=0; i<5; i++) {
-                starsHtml += `<i class="fa-solid fa-star ${i < log.rating ? 'text-yellow-400' : 'text-slate-600'} text-sm"></i>`;
-            }
-
-            const imgHtml = log.photo ? `<div class="mt-4 rounded-lg overflow-hidden border border-slate-700 h-32"><img src="${log.photo}" class="w-full h-full object-cover"></div>` : '';
-            
-            const isHomeWin = log.homeScore > log.awayScore;
-            const isTie = log.homeScore === log.awayScore;
+            let starsHtml = Array(5).fill(0).map((_,i) => `<i class="fa-solid fa-star ${i < log.rating ? 'text-yellow-400' : 'text-slate-600'} text-sm"></i>`).join('');
+            const isWin = log.homeScore > log.awayScore, isTie = log.homeScore === log.awayScore;
 
             DOM.ticketContent.innerHTML = `
                 <div class="flex justify-between items-start mb-2">
-                    <div>
-                        <div class="text-[10px] text-emerald-400 font-bold uppercase tracking-widest">${log.league} BASEBALL TICKET</div>
-                        <div class="text-lg font-black text-white mt-1">${log.date.replace(/-/g, '/')}</div>
-                    </div>
-                    <div class="text-right">
-                        <div class="text-[10px] text-slate-400">GAME NO.</div>
-                        <div class="text-sm font-bold text-white">${log.gameNumber || 'N/A'}</div>
-                    </div>
+                    <div><div class="text-[10px] text-emerald-400 font-bold uppercase tracking-widest">${log.league} BASEBALL TICKET</div><div class="text-lg font-black text-white mt-1">${log.date.replace(/-/g, '/')}</div></div>
+                    <div class="text-right"><div class="text-[10px] text-slate-400">GAME NO.</div><div class="text-sm font-bold text-white">${log.gameNumber || '-'}</div></div>
                 </div>
-                
                 <div class="ticket-divider"></div>
-                
                 <div class="flex justify-between items-center my-4">
-                    <div class="w-2/5 text-center">
-                        <div class="text-xs text-slate-400 mb-1">AWAY</div>
-                        <div class="text-lg font-black ${!isHomeWin && !isTie ? 'text-white' : 'text-slate-400'} truncate">${log.awayTeam}</div>
-                    </div>
-                    <div class="w-1/5 text-center">
-                        <div class="text-3xl font-black text-emerald-400">${log.awayScore} - ${log.homeScore}</div>
-                    </div>
-                    <div class="w-2/5 text-center">
-                        <div class="text-xs text-slate-400 mb-1">HOME</div>
-                        <div class="text-lg font-black ${isHomeWin ? 'text-white' : 'text-slate-400'} truncate">${log.homeTeam}</div>
-                    </div>
+                    <div class="w-2/5 text-center"><div class="text-xs text-slate-400 mb-1">AWAY</div><div class="text-lg font-black ${!isWin && !isTie ? 'text-white' : 'text-slate-400'} truncate">${log.awayTeam}</div></div>
+                    <div class="w-1/5 text-center"><div class="text-3xl font-black text-emerald-400">${log.awayScore} - ${log.homeScore}</div></div>
+                    <div class="w-2/5 text-center"><div class="text-xs text-slate-400 mb-1">HOME</div><div class="text-lg font-black ${isWin ? 'text-white' : 'text-slate-400'} truncate">${log.homeTeam}</div></div>
                 </div>
-                
                 <div class="ticket-divider"></div>
-                
                 <div class="grid grid-cols-2 gap-3 mb-2 text-xs">
-                    <div><span class="text-slate-500 block text-[9px] mb-0.5">VENUE</span><span class="text-slate-200 font-bold">${log.venue}</span></div>
-                    <div><span class="text-slate-500 block text-[9px] mb-0.5">SEAT</span><span class="text-slate-200">${log.seatInfo || '-'}</span></div>
+                    <div><span class="text-slate-500 block text-[9px] mb-0.5">VENUE</span><span class="text-slate-200 font-bold truncate block">${log.venue}</span></div>
+                    <div><span class="text-slate-500 block text-[9px] mb-0.5">SEAT</span><span class="text-slate-200 truncate block">${log.seatInfo || '-'}</span></div>
                     ${log.mvp ? `<div><span class="text-yellow-600 block text-[9px] mb-0.5">MVP</span><span class="text-yellow-400 font-bold">${log.mvp}</span></div>` : ''}
                     <div><span class="text-slate-500 block text-[9px] mb-0.5">RATING</span><div class="flex gap-1">${starsHtml}</div></div>
                 </div>
-                ${imgHtml}
+                ${log.photo ? `<div class="mt-4 rounded-lg overflow-hidden border border-slate-700 h-32"><img src="${log.photo}" class="w-full h-full object-cover"></div>` : ''}
             `;
-            
-            DOM.ticketModal.classList.remove('hidden');
-            DOM.ticketModal.classList.add('flex');
+            DOM.ticketModal.classList.remove('hidden'); DOM.ticketModal.classList.add('flex');
         }
     </script>
 </body>
